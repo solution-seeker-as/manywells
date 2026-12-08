@@ -10,7 +10,8 @@ The math in the project's markdown renders the same on GitHub as in VS Code (doc
 KaTeX sees the math as written. GitHub parses the markdown before MathJax sees the math, so a backslash escape, an
 emphasis delimiter or an HTML tag in the math changes it first: `\\,` reaches MathJax as a comma, and in inline math
 the `_` of `(x)_i` opens emphasis that the `_` of the next `c_{p}` closes. In display math GitHub passes `\\\\` through
-and puts the `_` of any emphasis back, which repairs a `_` but turns a `*` into a `_`.
+and puts the `_` of any emphasis back, which repairs a `_` but turns a `*` into a `_`. GitHub also refuses some macros,
+such as `\\operatorname` and `\\phantom`, and shows an error in place of their equation.
 """
 
 import pathlib
@@ -31,6 +32,26 @@ SEGMENT = re.compile(
 )
 TOKEN = re.compile(r'\\([A-Za-z]+|.)', re.S)
 TEXT = re.compile(r'\\text\{[^{}]*\}')
+# The macros that GitHub refuses ("The following macros are not allowed"), from the list in its math renderer. GitHub
+# looks for the name anywhere in the math, so a longer name that starts with one, such as `\operatornamewithlimits`,
+# is refused too.
+REFUSED = (
+    'DeclareMathOperator',
+    'DeclarePairedDelimiters',
+    'Newextarrow',
+    'colorbox',
+    'definecolor',
+    'fcolorbox',
+    'hphantom',
+    'mathchoice',
+    'mmlToken',
+    'newtagform',
+    'operatorname',
+    'phantom',
+    'renewtagform',
+    'unicode',
+    'vphantom',
+)
 # Markdown hazards in math, besides escapes: an asterisk; a `<` that can open an HTML tag; and, in inline math, an
 # underscore that can open emphasis (after a character that is not a letter or digit, and before one that is not a
 # space).
@@ -62,7 +83,7 @@ def problems(text):
         body = TEXT.sub(lambda m: m.group(0).replace('\\_', '_'), raw)
         for m in TOKEN.finditer(body):
             name = m.group(1)
-            if (name in string.punctuation and not (display and name == '\\')) or name == 'operatorname':
+            if (name in string.punctuation and not (display and name == '\\')) or name.startswith(REFUSED):
                 yield offset + m.start(), m.group(0)
         for m in HAZARD[display].finditer(body):
             yield offset + m.start(), body[max(0, m.start() - 1) : m.end() + 1]
@@ -80,7 +101,8 @@ def test_problems_finds_hazards_in_math_only():
         '```\n$e\\,f$\n```\n'
         '$$\n\\begin{aligned}a &= (x)_i\\\\\nb &= c_{p}\\end{aligned}\n$$\n\n'
         '$p^*$, $$q^*$$, $(x)_i + c_{p}$, $a\\\\b$ and $a<b$ but $p^\\ast$, $(x)_ i$ and $a < b$; $k\\cdot$step\n\n'
-        '| $\\lvert x\\rvert$ | $|y|$ |\n'
+        '| $\\lvert x\\rvert$ | $|y|$ |\n\n'
+        '$$y = \\phantom{-}3 c$$ and $\\operatornamewithlimits{argmin}_ x$ but $\\mathop{\\mathrm{argmin}}_ x$\n'
     )
     assert [what for _, what in problems(text)] == [
         '\\,',
@@ -92,6 +114,8 @@ def test_problems_finds_hazards_in_math_only():
         'a<b',
         'a letter or digit after the closing $',
         '| in a table cell',
+        '\\phantom',
+        '\\operatornamewithlimits',
     ]
 
 
