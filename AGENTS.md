@@ -108,7 +108,7 @@ A new equation is a model option that is off in the `v1.0.0` configuration. Thes
 
 ## Math in markdown
 
-Math in the markdown files must render the same on GitHub as in VS Code, and GitHub's markdown parser changes some math before MathJax sees it. `docs/markdown_math.md` gives the rules and `tests/test_markdown_math.py` checks them. The most common: no backslash before punctuation (`\thinspace` for `\,`, `\lbrace` for `\{`), `\ast` for `*`, a space after a `_` that follows a bracket in inline math (`(x)_ i`), and `\mathop{\mathrm{...}}` for `\operatorname`.
+Math in the markdown files must render the same on GitHub as in VS Code, and GitHub's markdown parser changes some math before MathJax sees it. `docs/markdown_math.md` gives the rules and `tests/test_markdown_math.py` checks them. The most common: no backslash before punctuation (`\thinspace` for `\,`, `\lbrace` for `\{`), `\ast` for `*`, a space after a `_` that follows a bracket in inline math (`(x)_ i`), `\mathop{\mathrm{...}}` for `\operatorname`, and no `\phantom`: GitHub refuses both macros.
 
 ## Releases
 

@@ -75,7 +75,7 @@ set does not show this: both backends pass it at 100%.
 **[after the plan]** *Found by feature 020, 2026-10-29*
 (`specs/features/020-profile-scale.md`, Measurements, Twins). On the twin study's
 well 1 (L-shaped), with `profile_scale` free, the fit stops at
-$z_\text{profile\_scale} = -1.00$, one of CAL-9's starts, against a truth of
+$z_\text{profile\textunderscore scale} = -1.00$, one of CAL-9's starts, against a truth of
 $+1.26$, with `h` 1.9 and `K_c` 0.8 from it. Along `profile_scale` alone the cost
 is smooth with its minimum near the truth, so the minimum is in the joint space,
 as feature 017's well 3 was for `roughness` before CAL-9's start search. It is

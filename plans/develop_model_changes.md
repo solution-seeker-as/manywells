@@ -76,7 +76,7 @@ The row vectors of `specs/model/discretization.md` measure the gap. `tests/test_
 
 ### 9. Frictional heating and a gravity term in the energy balance
 
-- **What.** `_differential_equations`: $dT = dT_\text{heat} - dT_\text{fric} + dT_\text{grav}$ with $dT_\text{fric} = \Delta\text{MD}\thinspace(1-\alpha)v_l F/\text{cp\_flux}$ and $dT_\text{grav} = \Delta\text{TVD}\thinspace g\thinspace(\text{mass\_flux} - \text{liq\_flux}\thinspace\rho_m)/\text{cp\_flux}$. Derivation in `docs/thermal_energy_modeling.md`.
+- **What.** `_differential_equations`: $dT = dT_\text{heat} - dT_\text{fric} + dT_\text{grav}$ with $dT_\text{fric} = \Delta\text{MD}\thinspace(1-\alpha)v_l F/\text{cp\textunderscore flux}$ and $dT_\text{grav} = \Delta\text{TVD}\thinspace g\thinspace(\text{mass\textunderscore flux} - \text{liq\textunderscore flux}\thinspace\rho_m)/\text{cp\textunderscore flux}$. Derivation in `docs/thermal_energy_modeling.md`.
 - **Gap.** Always on; no switch. Measured: DISC-5 rows differ by up to 0.62 K per cell (W2). The v1-compatibility configuration needs a switch (plan, Step 7 item 2). Pin the terms with test vectors in `thermal.md` (`backlog.md` §3).
 - **Commits.** `82344c6`, `be80b70` (the TVD in the gravity term).
 

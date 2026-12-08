@@ -187,7 +187,7 @@ The scripts are in `plans/evidence/` (`README.md` there). The wells are all synt
 - **On a third of these wells the data do not depend on $\kappa_0$.** On wells 4, 9, 10, 12, 14 and 15, $\hat z$ stays at 0, the prior median, so the error is $\lvert z^\ast\rvert$. These sampled wells are gas-rich and flow mostly in annular flow (019, Validity ranges), where $C_0 = 1$. A parameter the data do not determine stays at its prior, as CAL-5 intends.
 - **`profile_scale` and `roughness` are told apart on these wells.** Their errors correlate by −0.22 to +0.28.
 - **Well 1 (L-shaped) ends in a false minimum.**
-  - In `full` and `random_missing` the fit stops at $z_\text{profile\_scale} = -1.00$, one of CAL-9's starts, with `h` 1.9 and `K_c` 0.8 from $z^\ast$. The truth is $+1.26$.
+  - In `full` and `random_missing` the fit stops at $z_\text{profile\textunderscore scale} = -1.00$, one of CAL-9's starts, with `h` 1.9 and `K_c` 0.8 from $z^\ast$. The truth is $+1.26$.
   - Along $\kappa_0$ alone, with the other parameters at the truth, the cost is smooth, has its minimum near $z^\ast$, and puts no row at CAL-9's barrier.
   - So the minimum is in the joint space, as 017's well 3 was for `roughness`.
   - It is behind the failures in three instrumentations. `no_downhole`'s other failure is well 6, which without the gauge ends at $+0.45$ against $z^\ast = -0.70$.
