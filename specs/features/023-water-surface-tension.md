@@ -1,6 +1,6 @@
 # 023 · The gas–water surface tension
 
-*Feature spec, draft of 2026-12-09, from issue #61. Status: approved by Bjarne on 2026-12-09, as drafted: the in-situ volume blend (PVT-MIX-11) with a constant gas–water tension of 0.055 N/m (PVT-WAT-4), `develop`'s default and `v2.0.0`'s surface tension after a pilot of the generator, and design choices 1 to 6 as proposed (Rulings). Not yet implemented. The measurements re-solve 992 samples of the beta2 `sol-2` dataset with `plans/evidence/water_surface_tension.py` (Measurements).*
+*Feature spec, draft of 2026-12-09, from issue #61. Status: approved by Bjarne on 2026-12-09, as drafted: the in-situ volume blend (PVT-MIX-11) with a constant gas–water tension of 0.055 N/m (PVT-WAT-4), `develop`'s default and `v2.0.0`'s surface tension after a pilot of the generator, and design choices 1 to 6 as proposed (Rulings). Implemented on the branch `feature/023-water-surface-tension`, with the one difference from the plan given under Code, for Bjarne's sign-off; the pilot of the generator is still to run. The measurements re-solve 992 samples of the beta2 `sol-2` dataset with `plans/evidence/water_surface_tension.py` (Measurements).*
 
 ## Rulings
 
@@ -128,10 +128,14 @@ No row for PVT-MIX-11: a mixing rule, with no range of its own.
 
 | Part | Python | Rust |
 |---|---|---|
-| the tension | `pvt/fluid.py`: `SURFACE_TENSION_MODELS` gains `'mixed'`; `FluidModel.sigma_w = 0.055`, checked in `__post_init__`; `surface_tension(p, T, rho_l)` returns PVT-MIX-11, $\lambda_w$ from `liquid_fvf(p, T)` as `liquid_viscosity` takes it; `# spec: PVT-MIX-11`, `# spec: PVT-WAT-4` | `pvt/fluid.rs`: `SurfaceTensionModel::Mixed`; `FluidInputs.sigma_w`; `surface_tension` reuses the `Oil` branch for $\sigma_{go}$ |
+| the tension | `pvt/fluid.py`: `SURFACE_TENSION_MODELS` gains `'mixed'`; `FluidModel.sigma_w = 0.055`, checked in `__post_init__`; `surface_tension(p, T, rho_l)` returns PVT-MIX-11, $\lambda_w$ from `liquid_fvf(p, T)` as `liquid_viscosity` takes it; `# spec: PVT-MIX-11`, `# spec: PVT-WAT-4` | `pvt/fluid.rs`: `SurfaceTensionModel::Mixed { sigma_w }`; `surface_tension` reuses the `Oil` branch for $\sigma_{go}$ |
 | the input | `solvers/rust.py` passes `sigma_w` and the model's name | `lib.rs`: `"mixed"` in `Well::new`'s `surface_tension_model`, and `sigma_w`; `_component`'s `surface_tension` takes the well's fluid as now |
 | configurations | `configurations.py`: `v1_well` keeps `'liquid'`; `check` flags `'mixed'` in `v1.0.0` as it flags `'oil'` today; `v2.0.0` and `develop` as ruled (design choice 5) | – |
 | tests | `tests/test_fluid.py`, `tests/test_configurations.py`, `tests/backend_cases.py`, `tests/test_spec_vectors.py` (Acceptance) | a test well with water and `Mixed` in `input.rs`'s `all()` |
+
+**As implemented.** The Rust core holds $\sigma_{gw}$ in the variant, `SurfaceTensionModel::Mixed { sigma_w }`, not in a field `FluidInputs.sigma_w` as planned: only the `'mixed'` rule uses it, so the other rules carry no value they ignore. `Well::new` takes `sigma_w` for every rule and checks it only with `'mixed'`, as `FluidModel` checks it always. The gas–oil tension of both `'oil'` and `'mixed'` is one private function, `Fluid::oil_surface_tension`. The test wells are `w1_mixed`, W1 of `develop` with `'mixed'`, and `gas_well_mixed`, the Joule–Thomson gas well with a water–liquid ratio of 0.8.
+
+**The second beta's datasets.** `datasets.v2.sample_case` builds a sample's fluid with `develop`'s default, now `'mixed'`. The beta2 datasets were made with `'oil'`, so their samples re-solve to the stored values only with the fluid's `surface_tension_model` set back to `'oil'`; `plans/evidence/water_surface_tension.py` sets it for its base and its twins.
 
 PVT-MIX-11 is symbolic-friendly: $\lambda_w$ is a quotient of the state's $B_l(p, T)$, which is at least $\alpha_{w,l}$, and there is no branch. No smoothing is needed.
 
@@ -170,6 +174,14 @@ Weighted by the dataset's classes, $\lambda_w > 0.5$ at 38.8% of the grid points
 The lost samples are watery: their water–liquid ratio is 0.09 / 0.88 / 1.00 (5th / 50th / 95th) with `blend`. In the 941 samples that `blend` solves, PBH changes by $5\cdot10^{-5}$ bar at the median and by 2.3 bar at the 95th percentile of $\lvert\Delta\text{PBH}\rvert$; by more than 1 bar in 79 samples and more than 10 bar in 19, the largest 148 bar in a dry-gas well whose operating point moves from 166 to 314 bar. The reservoir inflow (a mass rate) falls by 3.8% at the 5th percentile, and by 88% at the most, in a volatile oil. The wellhead's regime changes in 39 samples, 19 of them from annular to slug and 7 from churn to slug. The median solve takes the same time, 0.14 s. The gas–water tension's form matters little: 50 of the samples that `blend` and `pt` lose are the same. The rule matters more: `phase` loses no sample whose water–liquid ratio is below 0.5, `blend` 14 (4 below 0.2), and 2 of `phase`'s 39 are not among `blend`'s.
 
 **The lost samples have no root.** `probe` solves the root sets of `twin` and `blend` for the first 10 samples that `blend` loses (7 dry gas, 2 wet gas, 1 condensate), on both backends. In each, today's tension gives the Rust core a stable root and an unstable one 3 to 21 bar above it, a well near the fold at which it loads up; with the water's tension, neither backend finds any root. The fold has moved past the well's operating conditions: the well loads up, as a water-producing gas well does at a higher rate than a condensate well, and the core misses nothing. (In 3 of the 10, the CasADi backend finds only the unstable root of `twin`; that is the CasADi root search near a fold, with today's tension, and outside this feature.)
+
+**The implementation, measured.** The script was run again on the branch at `a2ec457`, with `'mixed'` implemented, on the same 992 samples (387 s on four processes, beside other runs). Base sets the fluid's `surface_tension_model` to `'oil'`, as the beta was made, and re-solves to the stored PBH exactly. A sixth variant, `impl`, solves the well with `'mixed'` itself, without a table:
+
+- `impl` finds 941 operating points and loses the same 51 as `blend`: 2.9% weighted by class; by class, black oil 2.5%, volatile oil 1.0%, condensate 2.0%, wet gas 5.5% and dry gas 15.1%. It gains none.
+- `impl` and `blend` find an operating point in the same 992 samples. Their PBH differ by $6\cdot10^{-5}$ bar at the median and 0.085 bar at most, the size of the table's own interpolation (`twin` against base: $5\cdot10^{-5}$ bar and 0.041 bar).
+- A solve takes 0.176 s at the median with `impl` and 0.170 s with base.
+
+On the comparison set's groups that feature 023 touches, `develop` (whose default it changes), `develop+oil surface tension` and `develop+gas well`, 20 wells each, the two backends find the same 68 roots with the same labels, and their rows differ by $1.7\cdot10^{-13}$ at most (`scripts/verification/compare_backends.py`).
 
 **Findings.**
 
