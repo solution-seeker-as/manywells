@@ -181,7 +181,12 @@ The lost samples are watery: their water–liquid ratio is 0.09 / 0.88 / 1.00 (5
 - `impl` and `blend` find an operating point in the same 992 samples. Their PBH differ by $6\cdot10^{-5}$ bar at the median and 0.085 bar at most, the size of the table's own interpolation (`twin` against base: $5\cdot10^{-5}$ bar and 0.041 bar).
 - A solve takes 0.176 s at the median with `impl` and 0.170 s with base.
 
-On the comparison set's groups that feature 023 touches, `develop` (whose default it changes), `develop+oil surface tension` and `develop+gas well`, 20 wells each, the two backends find the same 68 roots with the same labels, and their rows differ by $1.7\cdot10^{-13}$ at most (`scripts/verification/compare_backends.py`).
+On the comparison set's groups that feature 023 touches, `develop` (whose default it changes), `develop+oil surface tension` and `develop+gas well`, 60 wells each, the two backends find the same 217 roots with the same labels, and their rows differ by $8.5\cdot10^{-13}$ at most (`scripts/verification/compare_backends.py`). The CasADi search misses no root there.
+
+Two slow tests of `tests/test_model_properties.py` failed on the CasADi backend with `'mixed'`, and pin `'oil'`:
+
+- **The loaded gas well with lift gas** (`test_lift_gas_unloads_a_gas_well`). At $p_r = 40$ bar with 0.2 kg/s of lift gas, the model has a stable root at 20.81 bar, the same as with `'oil'`, and an unstable one at 27.42 bar (32.88 with `'oil'`). The core finds both. Every start of the CasADi search reaches the unstable root, so it misses the operating point; with `'oil'`, one start of seven reaches the stable root. This is the CasADi search's known incompleteness (`plans/backlog.md`, 2.9), not a defect of the rule.
+- **The well with a valve at half the depth** (`test_spot_checks`). Ipopt stops at a root whose gas rates match the fluid's phase rates to $7.8\cdot10^{-6}$ relative, outside the test's $10^{-6}$; with `'oil'` they match to $2\cdot10^{-13}$, and the core's root to $3\cdot10^{-16}$ either way. Ipopt ends within its own tolerance on the scaled rows, which the new tension rescales a little.
 
 **Findings.**
 

@@ -72,6 +72,11 @@ set does not show this: both backends pass it at 100%.
     (`plans/sampler-redesign/r6-measurements.md`, Backends). Logged at
     Bjarne's ruling of 2026-11-06 (checkpoint H4); the generation does not use
     CasADi's search once the retry is dropped (H1).
+  - Feature 023, with the water's surface tension: the CasADi search misses
+    the stable root of `tests/test_model_properties.py`'s loaded gas well at
+    $p_r = 40$ bar with 0.2 kg/s of lift gas (20.81 bar); every start reaches
+    the unstable root at 27.42 bar. The test pins the gas–oil tension. On 180
+    comparison wells of the groups 023 touches it missed none.
 - **Roots only the CasADi search finds.** Where the slip law has several void
   fractions, the core misses roots on other branches (`develop#17`, 015 Finding
   2). With the profile scale at $\kappa_0 \le 0.5$ (020), it misses a second
