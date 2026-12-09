@@ -663,9 +663,9 @@ class CapBuilder:
 
 
 def cap(monkeypatch, ratio_of, K_c=0.01, lifted=False, flags=''):
-    """The cap of a well whose erosional ratio at the choke K_c is ratio_of(K_c, w_lg), or that has no operating point
-    where that is None: its builder, log and solves' inputs."""
-    r0 = generate._erosional_ratio(WELLHEAD, 120.0)
+    """The cap of a well whose erosional ratio at the choke K_c is ratio_of(K_c, w_lg), at the cap's C, or that has no
+    operating point where that is None: its builder, log and solves' inputs."""
+    r0 = generate._erosional_ratio(WELLHEAD, generate._EROSIONAL_C)
 
     def attempt(builder, inp, wellhead=None):
         calls.append(dict(inp, K_c=builder.choke.K_c))
@@ -697,6 +697,15 @@ def test_a_well_below_its_erosional_velocity_keeps_its_choke(monkeypatch):
         ('erosional_cap', 0, i, f) for i, f in enumerate((0.0, 0.5, 1.0))
     ]
     assert [r['erosional_ratio'] for r in log] == pytest.approx([0.5, 0.75, 1.0])
+
+
+def test_the_cap_has_a_C_of_its_own(monkeypatch):
+    """SMP-77 (D-165): the cap's C is its own, 250, above the C of 100 to 150 that sizes the tubing (SMP-75). A well at
+    0.9 of the cap's erosional velocity keeps its choke, though at its tubing's C of 120 it would be at 1.9."""
+    assert generate._EROSIONAL_C == 250.0
+    builder, log, _ = cap(monkeypatch, lambda K, w_lg: 0.9)
+    assert builder.w['c_e'] == 120.0 and builder.choke.K_c == 0.01 and builder.w['flags'] == ''
+    assert [r['erosional_ratio'] for r in log] == pytest.approx([0.9])
 
 
 @pytest.mark.parametrize('slope', [0.3, 0.5, 1.0, 1.8])
