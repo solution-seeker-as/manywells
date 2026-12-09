@@ -53,12 +53,14 @@ import numpy as np
 import pandas as pd
 
 from manywells.ca_functions import ca_max_approx, ca_min_approx
+from manywells.configurations import V2_SLIP
 from manywells.datasets.v2 import sample_case
 from manywells.discretization import build_system
 from manywells.inflow import FixedFlowRate
 from manywells.simulator import BoundaryConditions, SimError, SSDFSimulator, WellProperties
 from manywells.slip import SlipModel, hasan_rule_quantities
 from manywells.solvers.march import MarchFailed, Marcher
+from manywells.solvers.rust import core_well, operating_point
 from manywells.units import STD_GRAVITY
 
 D_STAR_LIMIT = 40.0  # Diameter in Laplace lengths above which Taylor bubbles do not survive (Kataoka and Ishii 1987)
@@ -335,13 +337,24 @@ def _profile(wp, op, regimes) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# The second beta's slip law: v2.0.0's five regimes without the blends and the large-pipe factor (feature 019)
+BETA_SLIP = replace(V2_SLIP, blends=False, large_pipe=False)
+
+
+def beta_case(well, sample, survey, pvt):
+    """
+    A sample of a beta dataset as it was made: sample_case with the gas-oil tension (PVT-MIX-7), develop's default
+    before feature 023, and the five regimes without the blends and the large-pipe factor, before feature 024.
+    """
+    wp, bc = sample_case(well, sample, survey, pvt)
+    return replace(wp, fluid=replace(wp.fluid, surface_tension_model='oil'), slip=BETA_SLIP), bc
+
+
 def _case(task):
     well, sample, survey, pvt = task
     rec = dict(ID=int(well['ID']), slot=int(sample['slot']), fluid_class=str(well['fluid_class']))
     try:
-        wp, bc = sample_case(well, sample, survey, pvt)
-        # The beta datasets were made with the gas-oil tension (PVT-MIX-7), develop's default before feature 023
-        wp = replace(wp, fluid=replace(wp.fluid, surface_tension_model='oil'))
+        wp, bc = beta_case(well, sample, survey, pvt)
         sim = SSDFSimulator(wp, backend='rust')
         op = sim.simulate(bc)
     except (SimError, ValueError) as e:
@@ -371,14 +384,19 @@ def _read(folder, ids, seed=0):
     return tasks
 
 
-def run(dataset, n, out, processes, seed=0):
+def _ids(dataset, n, seed=0):
+    """N wells of each fluid class (all of a class with fewer), as water_surface_tension.py draws them."""
     wells = pd.read_parquet(Path(dataset) / 'wells.parquet', columns=['ID', 'fluid_class'])
     rng = np.random.default_rng(seed)
     ids = []
     for c in CLASSES:
         pool = wells.loc[wells['fluid_class'] == c, 'ID'].to_numpy()
         ids += list(rng.choice(pool, size=min(n, len(pool)), replace=False))
-    tasks = _read(dataset, sorted(int(i) for i in ids), seed=seed)
+    return sorted(int(i) for i in ids)
+
+
+def run(dataset, n, out, processes, seed=0):
+    tasks = _read(dataset, _ids(dataset, n, seed), seed=seed)
     print(f'{len(tasks)} samples, {processes} processes', flush=True)
     t0 = time.time()
     rows, profs = [], []
@@ -392,6 +410,155 @@ def run(dataset, n, out, processes, seed=0):
     pd.DataFrame(rows).to_parquet(f'{out}_rows.parquet')
     pd.concat(profs, ignore_index=True).to_parquet(f'{out}_points.parquet')
     print(f'done in {time.time() - t0:.0f} s')
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# resolve, tpr_rust: through the options as implemented (Acceptance, item 7)
+# ----------------------------------------------------------------------------------------------------------------
+
+RESOLVE_SLIPS = {'019': (False, False), 'blends': (True, False), 'large pipe': (False, True), 'both': (True, True)}
+RESOLVE_TENSIONS = ('oil', 'mixed')
+
+
+def _resolve_case(task):
+    """The sample solved on the Rust core with each tension and each combination of the slip law's switches."""
+    well, sample, survey, pvt = task
+    rec = dict(
+        ID=int(well['ID']),
+        slot=int(sample['slot']),
+        fluid_class=str(well['fluid_class']),
+        PBH_stored=float(sample['PBH']),
+    )
+    try:
+        wp, bc = beta_case(well, sample, survey, pvt)
+    except Exception as e:  # noqa: BLE001 - recorded, not raised: one bad case must not stop the run
+        return [rec | dict(tension='', slip='', found=False, err=f'case: {type(e).__name__}: {e}')]
+    rows = []
+    for tension in RESOLVE_TENSIONS:
+        for name, (blends, large_pipe) in RESOLVE_SLIPS.items():
+            w = replace(
+                wp,
+                fluid=replace(wp.fluid, surface_tension_model=tension),
+                slip=replace(wp.slip, blends=blends, large_pipe=large_pipe),
+            )
+            t0 = time.time()
+            try:
+                op = SSDFSimulator(w, backend='rust').simulate(bc)
+                r = dict(found=True, PBH=float(op.state[0, 0]), w_res=float(op.w_res))
+            except SimError as e:
+                r = dict(found=False, err=type(e).__name__)
+            rows.append(rec | dict(tension=tension, slip=name, seconds=time.time() - t0) | r)
+    return rows
+
+
+def resolve(dataset, n, out, processes, seed=0):
+    tasks = _read(dataset, _ids(dataset, n, seed), seed=seed)
+    print(f'{len(tasks)} samples, {len(RESOLVE_SLIPS) * len(RESOLVE_TENSIONS)} variants, {processes} processes')
+    t0 = time.time()
+    rows = []
+    with Pool(processes) as p:
+        for k, r in enumerate(p.imap_unordered(_resolve_case, tasks, chunksize=1)):
+            rows += r
+            if (k + 1) % 100 == 0:
+                print(f'{k + 1} done, {time.time() - t0:.0f} s', flush=True)
+    pd.DataFrame(rows).to_parquet(f'{out}_resolve.parquet')
+    print(f'done in {time.time() - t0:.0f} s')
+
+
+def report_resolve(out, dataset=None):
+    """
+    Each variant against the same tension's 019 (the change feature 024 makes), and the mixed tension's against the
+    beta's model (feature 023 and 024 together): operating points lost and gained, the change of PBH and of the
+    reservoir rate, weighted by class with DATASET, and the median solve time.
+    """
+    rows = pd.read_parquet(f'{out}_resolve.parquet')
+    shares = None
+    if dataset:
+        shares = pd.read_parquet(Path(dataset) / 'wells.parquet', columns=['fluid_class'])['fluid_class']
+        shares = shares.value_counts(normalize=True)
+    pivot = rows.pivot_table(index='ID', columns=['tension', 'slip'], values=['found', 'PBH', 'w_res', 'seconds'])
+    cls = rows.groupby('ID')['fluid_class'].first()
+    beta = rows.loc[(rows['tension'] == 'oil') & (rows['slip'] == '019')].set_index('ID')
+    d = (beta['PBH'] - beta['PBH_stored']).abs()
+    print(f'{len(beta)} samples; the beta model found {int(beta["found"].sum())}, |PBH - stored| max {d.max():.2e} bar')
+
+    def share(mask):
+        by = mask.groupby(cls).mean()
+        return 100 * (
+            float((by * shares.reindex(by.index)).sum() / shares.reindex(by.index).sum())
+            if shares is not None
+            else mask.mean()
+        )
+
+    for ref_tension, ref_slip, label in (('oil', '019', 'beta model'), ('mixed', '019', 'feature 023 alone')):
+        print(
+            f'\n== Against the {label} ({ref_tension}, {ref_slip}); shares weighted by class'
+            + ('' if shares is not None else ' (unweighted)')
+        )
+        ref_found = pivot['found'][(ref_tension, ref_slip)] > 0
+        for tension in RESOLVE_TENSIONS:
+            for name in RESOLVE_SLIPS:
+                if (tension, name) == (ref_tension, ref_slip) or (ref_tension == 'mixed' and tension == 'oil'):
+                    continue
+                found = pivot['found'][(tension, name)] > 0
+                lost, gained = ref_found & ~found, ~ref_found & found
+                both = ref_found & found
+                dp = (pivot['PBH'][(tension, name)] - pivot['PBH'][(ref_tension, ref_slip)])[both]
+                dw = (pivot['w_res'][(tension, name)] / pivot['w_res'][(ref_tension, ref_slip)] - 1)[both]
+                by_lost = lost.groupby(cls).mean()
+                print(
+                    f'  {tension:5s} {name:10s} lost {share(lost):5.2f}%  gained {share(gained):5.2f}%  '
+                    f'dPBH {_q(dp, f=".2f")} bar  d(w_res) {_q(100 * dw, f=".1f")}%  '
+                    f'|dPBH| > 1 bar {share((abs(dp) > 1).reindex(cls.index, fill_value=False)):4.1f}%'
+                )
+                print('      lost by class: ' + ', '.join(f'{c} {100 * v:.1f}%' for c, v in by_lost.items()))
+    print('\n== Median solve time (s) per variant')
+    for tension in RESOLVE_TENSIONS:
+        print(
+            '  '
+            + tension
+            + ': '
+            + ', '.join(f'{name} {pivot["seconds"][(tension, name)].median():.3f}' for name in RESOLVE_SLIPS)
+        )
+
+
+def tpr_rust():
+    """
+    The synthetic well's curve of tpr through the options as implemented, on the Rust core's march. The core's march
+    stops where the pressure falls to the separator's, so the separator's is set below the wellhead's target, and a
+    march that does not reach the wellhead counts low.
+    """
+    bc = BoundaryConditions(p_s=1.0)
+    models = {name: SlipModel(blends=b, large_pipe=lp) for name, (b, lp) in RESOLVE_SLIPS.items()}
+    bhp = {}
+    for name, slip in models.items():
+        bhp[name] = []
+        for w_l in TPR_RATES:
+            wp = WellProperties(inflow=FixedFlowRate(w_l_const=float(w_l)), slip=slip)
+            core, op = core_well(wp), operating_point(wp, bc)
+
+            def excess(p_0, core=core, op=op, n=wp.geometry.n_cells + 1):
+                x = np.asarray(core.march(op, p_0)[0]).reshape(-1, 7)
+                return x[-1, 0] - TPR_WHP if len(x) == n and np.isfinite(x[-1, 0]) else -np.inf
+
+            lo, hi = TPR_WHP, 600.0
+            if not excess(hi) >= 0:
+                bhp[name].append(np.nan)
+                continue
+            while hi - lo > 0.01:
+                mid = 0.5 * (lo + hi)
+                lo, hi = (mid, hi) if excess(mid) < 0 else (lo, mid)
+            bhp[name].append(0.5 * (lo + hi))
+    df = pd.DataFrame(bhp, index=pd.Index(TPR_RATES, name='w_l (kg/s)'))
+    print(f'Bottomhole pressure (bar) at a wellhead pressure of {TPR_WHP} bar on the Rust core, by liquid rate')
+    print(df.round(1).to_string())
+    for name in df:
+        s = df[name].dropna()
+        hi = s[s.index >= TPR_FROM]
+        slope = hi.diff() / np.diff(hi.index, prepend=np.nan)
+        print(
+            f'  {name:10s} {s.min():6.1f} bar at {s.idxmin():5.2f} kg/s; steepest fall {-slope.min():5.1f} bar per kg/s'
+        )
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -521,6 +688,16 @@ def main():
     rp = sub.add_parser('report')
     rp.add_argument('out')
     rp.add_argument('dataset', nargs='?')
+    rs = sub.add_parser('resolve')
+    rs.add_argument('dataset')
+    rs.add_argument('n', type=int)
+    rs.add_argument('out')
+    rs.add_argument('--processes', type=int, default=4)
+    rs.add_argument('--seed', type=int, default=0)
+    rr = sub.add_parser('report_resolve')
+    rr.add_argument('out')
+    rr.add_argument('dataset', nargs='?')
+    sub.add_parser('tpr_rust')
     a = ap.parse_args()
     if a.cmd == 'grid':
         grid()
@@ -528,6 +705,12 @@ def main():
         tpr()
     elif a.cmd == 'run':
         run(a.dataset, a.n, a.out, a.processes, a.seed)
+    elif a.cmd == 'resolve':
+        resolve(a.dataset, a.n, a.out, a.processes, a.seed)
+    elif a.cmd == 'report_resolve':
+        report_resolve(a.out, a.dataset)
+    elif a.cmd == 'tpr_rust':
+        tpr_rust()
     else:
         report(a.out, a.dataset)
 

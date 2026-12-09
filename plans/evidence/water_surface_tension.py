@@ -304,9 +304,11 @@ def _profile(wp, op) -> pd.DataFrame:
 
 def beta_case(well, sample, survey, pvt):
     """A sample of a beta dataset as it was made: sample_case with the gas-oil tension (PVT-MIX-7), develop's default
-    before feature 023."""
+    before feature 023, and the five regimes without the blends and the large-pipe factor, before feature 024."""
     wp, bc = sample_case(well, sample, survey, pvt)
-    return dataclasses.replace(wp, fluid=dataclasses.replace(wp.fluid, surface_tension_model='oil')), bc
+    fluid = dataclasses.replace(wp.fluid, surface_tension_model='oil')
+    slip = dataclasses.replace(wp.slip, blends=False, large_pipe=False)
+    return dataclasses.replace(wp, fluid=fluid, slip=slip), bc
 
 
 def _case(task):
