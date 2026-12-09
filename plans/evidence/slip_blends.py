@@ -27,11 +27,12 @@ ManyWells or published: no real-well data is read.
   that gives a wellhead pressure of 20 bar, for each variant: the curve of bottomhole pressure against rate.
 - `run` reads DATASET, the folder of a v2 dataset (wells.parquet, samples.parquet, geometry.parquet, pvt.parquet),
   takes N wells of each fluid class (all of a class with fewer) and one random slot of each (seed 0), as
-  water_surface_tension.py does (feature 023), and solves each sample on the Rust core with develop's model. It writes
-  OUT_points.parquet: at every grid point of the operating point, the state, the gas-oil surface tension of PVT-MIX-7,
-  the in-situ water fraction of the liquid, the pipe and the cell, and the regime label.
+  water_surface_tension.py does (feature 023), and solves each sample on the Rust core with develop's model as the beta
+  datasets were made: with the fluid's surface_tension_model set to 'oil' (PVT-MIX-7), develop's default before feature
+  023. It writes OUT_points.parquet: at every grid point of the operating point, the state, the gas-oil surface tension
+  of PVT-MIX-7, the in-situ water fraction of the liquid, the pipe and the cell, and the regime label.
 - `report` evaluates each variant at those states, at the same superficial velocities, with the surface tension of
-  PVT-MIX-7 and with feature 023's proposal (the gas-water tension 0.055 N/m weighted by the in-situ water fraction):
+  PVT-MIX-7 and with feature 023's, PVT-MIX-11 (PVT-WAT-4's 0.055 N/m weighted by the in-situ water fraction):
   the regimes along the wells, D* and the large-pipe factor in slug and churn flow, the change of the void fraction,
   and the change of each sample's gravity loss in the tubing at its operating point's state. That is a first-order
   estimate: no sample is solved again with a variant. With DATASET, it weights the shares by the classes' shares of
@@ -61,7 +62,7 @@ from manywells.solvers.march import MarchFailed, Marcher
 from manywells.units import STD_GRAVITY
 
 D_STAR_LIMIT = 40.0  # Diameter in Laplace lengths above which Taylor bubbles do not survive (Kataoka and Ishii 1987)
-SIGMA_W = 0.055  # N/m: feature 023's proposed gas-water tension (PVT-WAT-4 as proposed)
+SIGMA_W = 0.055  # N/m: feature 023's gas-water tension (PVT-WAT-4)
 CLASSES = ('black_oil', 'volatile_oil', 'gas_condensate', 'wet_gas', 'dry_gas')
 
 
@@ -319,6 +320,8 @@ def _case(task):
     rec = dict(ID=int(well['ID']), slot=int(sample['slot']), fluid_class=str(well['fluid_class']))
     try:
         wp, bc = sample_case(well, sample, survey, pvt)
+        # The beta datasets were made with the gas-oil tension (PVT-MIX-7), develop's default before feature 023
+        wp = replace(wp, fluid=replace(wp.fluid, surface_tension_model='oil'))
         sim = SSDFSimulator(wp, backend='rust')
         op = sim.simulate(bc)
     except (SimError, ValueError) as e:
