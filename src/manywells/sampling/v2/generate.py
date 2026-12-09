@@ -90,9 +90,12 @@ _FLOOR_MARGIN = 0.5  # A well is not produced below this share of its floor  # s
 _START_HURDLE = {'platform': 20.0, 'onshore': 0.0, 'subsea': 500.0}  # spec: SMP-102
 # The chokes that the sizing solves a well with, shares of its largest: the second is a bean of half the diameter
 _SIZING_CHOKES = (1.0, 1 / 4)  # spec: SMP-77
-# The erosional cap: a capped choke lets the well flow at this share of its tubing's erosional velocity up to it, found
-# among at most so many chokes, the sized one included
+# The erosional cap: a capped choke lets the well flow at this share of the erosional velocity up to it, found among at
+# most so many chokes, the sized one included
 _EROSIONAL_LOW, _EROSIONAL_STEPS = 0.97, 12  # spec: SMP-77
+# The cap's C of API RP 14E, its own, above the 100 to 150 that size the tubing (SMP-75): the standard's intermittent
+# service
+_EROSIONAL_C = 250.0  # spec: SMP-77 (D-165)
 _CAP_FLAGS = ('choke_at_erosional_rate', 'erosional_cap_unmet')  # spec: SMP-77
 # The lift block's flags of a lift design (draws._lift): a well's are those of the design that it uses
 _DESIGN_FLAGS = ('injection_at_packer', 'injection_raised_to_0.3L', 'lift_capacity_at_bound')  # spec: SMP-90
@@ -290,24 +293,24 @@ def _size_choke(builder, state, lifted, w_lg_max, log, base) -> tuple:  # spec: 
     return ('solver_failure' if failed else 'no_operating_point'), outcomes
 
 
-def _erosional_ratio(wellhead, c_e) -> float:  # spec: SMP-77
+def _erosional_ratio(wellhead, c) -> float:  # spec: SMP-77
     """The no-slip mixture velocity at the wellhead over the erosional velocity 1.22 C / sqrt(rho_ns) m/s (SMP-75),
-    with the no-slip density rho_ns (kg/m3) of the stream there and the well's C."""
+    with the no-slip density rho_ns (kg/m3) of the stream there and C = c."""
     _p, v_g, v_l, alpha, rho_g, rho_l, _T = (float(v) for v in wellhead)
     v_sg, v_sl = alpha * v_g, (1 - alpha) * v_l
     v_m = v_sg + v_sl
-    return v_m * math.sqrt((v_sg * rho_g + v_sl * rho_l) / v_m) / (1.22 * c_e)
+    return v_m * math.sqrt((v_sg * rho_g + v_sl * rho_l) / v_m) / (1.22 * c)
 
 
 def _cap_choke(builder, state, lifted, w_lg_max, log, base) -> None:  # spec: SMP-77
     """
-    Holds a sized choke below the erosional velocity of the well's tubing (SMP-77, the erosional cap). The well is
-    solved at the sizing state with its sized choke fully open, at the best rate's lift-gas rates for a lifted well;
-    where the mixture's velocity at the wellhead passes the erosional velocity at any of them (_erosional_ratio), the
-    choke is made smaller, by a search on ln K_c, until the largest ratio lies within [_EROSIONAL_LOW, 1], for at most
-    _EROSIONAL_STEPS chokes. A capped well's draws carry the flag `choke_at_erosional_rate`; where the search ends
-    above the erosional velocity, it keeps the smallest choke tried with an operating point and the flag
-    `erosional_cap_unmet`.
+    Holds a sized choke below the erosional velocity at the cap's own C, _EROSIONAL_C, in the well's tubing (SMP-77,
+    the erosional cap). The well is solved at the sizing state with its sized choke fully open, at the best rate's
+    lift-gas rates for a lifted well; where the mixture's velocity at the wellhead passes the erosional velocity at any
+    of them (_erosional_ratio), the choke is made smaller, by a search on ln K_c, until the largest ratio lies within
+    [_EROSIONAL_LOW, 1], for at most _EROSIONAL_STEPS chokes. A capped well's draws carry the flag
+    `choke_at_erosional_rate`; where the search ends above the erosional velocity, it keeps the smallest choke tried
+    with an operating point and the flag `erosional_cap_unmet`.
 
     :param builder: The well's WellBuilder, which holds the sized choke and takes the capped one
     :param state: The state (life.Life.state's keys), as _best_rate takes it
@@ -327,7 +330,7 @@ def _cap_choke(builder, state, lifted, w_lg_max, log, base) -> None:  # spec: SM
             inp = dict(state, u=1.0, w_lg=f * w_lg_max if lifted else 0.0, lift_on=lifted, p_s=state['p_s_nom'])
             head = []
             rec = _attempt(builder, inp, head)
-            r = _erosional_ratio(head[0], w['c_e']) if rec['outcome'] == 'operating_point' else math.nan
+            r = _erosional_ratio(head[0], _EROSIONAL_C) if rec['outcome'] == 'operating_point' else math.nan
             rec.update(base, kind='erosional_cap', attempt=i, lift_fraction=f, cap_step=step, erosional_ratio=r)
             log.append(rec)
             worst = max(worst, 0.0 if math.isnan(r) else r)
