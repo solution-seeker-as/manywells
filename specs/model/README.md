@@ -53,7 +53,7 @@ Each component file lists its options: alternative equations for the same part o
 
 The `v1.0.0` configuration reproduces ManyWells v1.0.0, which generated the published datasets. It is the regression anchor: the verifier checks candidates in this configuration against reference root sets computed from v1.0.0 (`specs/verification.md`).
 
-The `v2.0.0` configuration is the model that v2's datasets are drawn in: `develop`'s defaults of 2026-10-30, with the five regimes and not the fitted classifier (`slip.md`, Open question), and a PVT table as an alternative to the black oil. The row vectors of `vectors/v2_rows.json` pin it in both backends (Test vectors, below).
+The `v2.0.0` configuration is the model that v2's datasets are drawn in: `develop`'s defaults of 2026-10-30, with the five regimes and not the fitted classifier (`slip.md`, Open question), and a PVT table as an alternative to the black oil; since 2026-12-09 its surface tension takes the water (PVT-MIX-11, `specs/features/023-water-surface-tension.md`). The row vectors of `vectors/v2_rows.json` pin it in both backends (Test vectors, below).
 
 | Part | `v1.0.0` | `v2.0.0` | Other options in `develop` |
 |---|---|---|---|
@@ -63,7 +63,7 @@ The `v2.0.0` configuration is the model that v2's datasets are drawn in: `develo
 | Oil | PVT-OIL-1 (dead oil) | PVT-OIL-4 to PVT-OIL-9, PVT-OIL-15 (black oil, Vazquez–Beggs, capped at the gas–oil ratio); or, as the well's input, a PVT table or a set of them at several gas–oil ratios, PVT-TAB-1 to PVT-TAB-3, PVT-TAB-5, PVT-TAB-7 | PVT-OIL-1 (dead oil) |
 | Liquid density | PVT-MIX-1 (constant) | PVT-MIX-6 (black oil or a table, and water) | PVT-MIX-1, with dead oil |
 | Fluid parameters | $\rho_l$, $R_s$, $c_{pg}$, $c_{pl}$, $f_g$ | PVT-MIX-10 ($\rho_o$, $\rho_{g,\text{sc}}$, $\rho_w$, gas–oil and water–liquid ratios), PVT-GAS-6 | |
-| Surface tension | PVT-MIX-5 with PVT-OIL-3 | PVT-MIX-7 with PVT-OIL-3 and PVT-OIL-12 | PVT-MIX-5 |
+| Surface tension | PVT-MIX-5 with PVT-OIL-3 | PVT-MIX-11 (oil and water by in-situ volume, with PVT-WAT-4) with PVT-MIX-7, PVT-OIL-3 and PVT-OIL-12 | PVT-MIX-5; PVT-MIX-7 alone (the gas–oil tension) |
 | Slip | SLIP-1 to SLIP-8 | SLIP-1, SLIP-4, SLIP-5, SLIP-10, SLIP-12 to SLIP-16 (five regimes after Hasan et al., with the constants of 2026-10-30); SLIP-18, a well's parameter, the identity at its default | the fitted classifier, SLIP-1 to SLIP-8 with SLIP-10, SLIP-11; other slip constants |
 | Friction | FRIC-1 with FRIC-2 (fixed $f_D$) | FRIC-1, FRIC-3, FRIC-4, FRIC-6 (roughness, Chen), with PVT-MIX-8, PVT-MIX-9 | FRIC-2 (fixed $f_D$); FRIC-5 (Haaland) |
 | Energy | BAL-5 with THM-1, THM-2; THM-3 at the bottom | BAL-13 with THM-1, THM-4, THM-6, THM-7, THM-8 (with PVT-GAS-10); THM-5 at the bottom, THM-9 at a lift-gas valve | each of THM-6, THM-7, THM-8 and the lift gas's mixing off |
@@ -143,8 +143,9 @@ Every ID of `develop`'s configuration, of the options Papay, Haaland and the fit
 | PVT-OIL-10, PVT-OIL-11 | Ahmed (2006), Example 2-35, a worked example |
 | PVT-OIL-3, PVT-OIL-12 | Abdul-Majeed and Abu Al-Soof (2000), Eqs. (1) to (5), transcribed, and the data of their Table 1; no worked example in hand |
 | PVT-WAT-1 | None: constants |
+| PVT-WAT-4 | None: a constant, the median of measured tensions at the sampled states (`pvt/water.md`) |
 | PVT-WAT-3 | None: no source in hand (`validity.md`, note 5) |
-| PVT-MIX-6, PVT-MIX-7, PVT-MIX-8, PVT-MIX-10 | None: mixing rules and definitions |
+| PVT-MIX-6, PVT-MIX-7, PVT-MIX-8, PVT-MIX-10, PVT-MIX-11 | None: mixing rules and definitions |
 | PVT-MIX-9 | `fluids`' `gas_liquid_viscosity`, for the mixing rule; Hasan and Kabir (2018), Field Example 3.1, a worked example. Ruled 2026-10-29: the flowing mass fraction for the in-situ one |
 | SLIP-1 | None: the drift-flux law |
 | SLIP-4 | Hasan and Kabir (2018), Field Examples 3.1 and 4.1, worked examples |

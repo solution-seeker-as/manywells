@@ -306,6 +306,9 @@ def sample_case(well, sample, survey, pvt=None) -> tuple:  # spec: SMP-110, SMP-
     :param survey: The well's rows of `geometry`, in the order of `station`, with `md` and `tvd`
     :param pvt: A table well's rows of `pvt` (those of its `pvt_table_id`), or None for a black oil
     :return: (WellProperties, BoundaryConditions), checked against the v2.0.0 configuration
+
+    The fluid takes develop's surface tension, PVT-MIX-11 since feature 023: the second beta's datasets, made before
+    it with the gas-oil tension, re-solve to their stored values with the fluid's surface_tension_model set to 'oil'.
     """
     nsol = 'HTC' in sample
     if well['pvt_model'] == 'table':

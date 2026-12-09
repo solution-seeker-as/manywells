@@ -69,6 +69,8 @@ Parameters and quantities of `develop`'s options, in addition (the dataclass fie
 | $\rho_o$, $\rho_{g,\text{sc}}$, $\rho_w$ | `rho_o`, `rho_g`, `rho_w` | kg/m³ | oil, gas and water densities at standard conditions |
 | $R_{go}$ | `gor` | Sm³/Sm³ | gas–oil ratio at standard conditions |
 | $\alpha_{w,l}$ | `wlr` | – | water–liquid ratio (water cut) at standard conditions, in $[0, 1)$ |
+| $\sigma$ | `surface_tension`, `sigma` | J/m² | gas–liquid surface tension, which the slip model takes (PVT-MIX-5, PVT-MIX-7, PVT-MIX-11); `surface_tension_model` chooses its rule |
+| $\sigma_{go}$, $\sigma_{gw}$ | –, `sigma_w` | J/m² | gas–oil and gas–water surface tensions (PVT-MIX-7, PVT-WAT-4) |
 | $c_{po}$, $c_{pw}$ | `cp_o`, `cp_w` | J/(kg K) | oil and water heat capacities |
 | $\gamma_g$, $M_g$ | `sg_gas`, `M_g` | –, kg/kmol | gas specific gravity (air = 1) and molecular weight |
 | $Z$ | `z_factor` | – | gas compressibility factor |

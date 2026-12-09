@@ -71,7 +71,7 @@ Every function of the state accepts CasADi symbols as well as floats in the CasA
 | `FluidModel` | `gas_density(p, T)`, `gas_law_row(p, T, rho_g)` | bar, K; bar, K, kg/m³ | kg/m³; bar | ideal gas (PVT-GAS-1) · Dranchuk–Abou-Kassem (PVT-GAS-11), Papay z-factor (PVT-GAS-3, PVT-GAS-4) |
 | | `jt_factor(T, rho_g)` | K, kg/m³ | $J$, – | 0 (ideal gas) · DAK's (PVT-GAS-10) |
 | | `liquid_density(p, T)` | bar, K | kg/m³ | constant (PVT-MIX-1) · black oil |
-| | `surface_tension(p, T, rho_l)` | bar, K, kg/m³ | N/m | dead oil at the state's $\rho_l$ (PVT-MIX-5) · at $\rho_o$, with the live-oil correction |
+| | `surface_tension(p, T, rho_l)` | bar, K, kg/m³ | N/m | dead oil at the state's $\rho_l$ (PVT-MIX-5) · at $\rho_o$, with the live-oil correction (PVT-MIX-7); that and the gas–water tension by in-situ volume (PVT-MIX-11, default) |
 | | `liquid_viscosity(p, T)`, `gas_viscosity(p, T, rho_g)` | bar, K; bar, K, kg/m³ | Pa s | – (unused by fixed $f_D$) |
 | | `reservoir_gas_rate(w_res)` | kg/s | $w_{g,\text{res}}$, kg/s | INF-4 |
 | | `phase_rates(p, T, w_res, w_lg)` | bar, K, kg/s, kg/s | $(w_g, w_l)$, kg/s | no mass transfer (BAL-3): constants, exactly · dissolved gas |
@@ -234,6 +234,7 @@ Every planned v2 feature, from `specs/goals.md` and the plan's "After this plan"
 | Lift-gas temperature | `thermal` |
 | Lift-gas injection depth (021) | `discretization`, with the depth on `WellProperties` and THM-9 in `thermal` |
 | Gas-rate inflow (022) | `inflow`, with INF-11 on the fluid (`pvt/fluid.py`) |
+| Gas–water surface tension (023) | `pvt/` (`fluid.py`, `water.py`) |
 | Fixed-rate inflow | `inflow` |
 | v1-compatibility configuration | `configurations` |
 | Root set with stability labels, and the operating point, as `simulate` returns them | `solution` |

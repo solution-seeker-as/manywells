@@ -102,6 +102,7 @@ def core_inputs(wp) -> dict:
         cp_o=fluid.cp_o,
         cp_w=fluid.cp_w,
         surface_tension_model=fluid.surface_tension_model,
+        sigma_w=fluid.sigma_w,
         **_pvt(fluid),
         **_friction(wp.friction),
         h=thermal.h,

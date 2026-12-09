@@ -94,7 +94,7 @@ mod _core {
             *,
             md, tvd, D,
             rho_o, rho_g, rho_w, gor, wlr, cp_g, cp_o, cp_w, ideal_gas, z_factor_model, oil_model, surface_tension_model,
-            p_sep, T_sep, p_bubble=None, table=None,
+            sigma_w, p_sep, T_sep, p_bubble=None, table=None,
             friction, f_D=None, roughness=None, correlation=None,
             h, frictional_heating, gravity_term, lift_gas_mixing, joule_thomson,
             regime_model, C_0_annular, C_0_slug, C_0_bubbly, v_inf_annular, f_ms, transition_width, lambda_floor,
@@ -106,7 +106,7 @@ mod _core {
         #[allow(non_snake_case, clippy::too_many_arguments)]
         fn new(md: Vec<f64>, tvd: Vec<f64>, D: f64,
                rho_o: f64, rho_g: f64, rho_w: f64, gor: f64, wlr: f64, cp_g: f64, cp_o: f64, cp_w: f64, ideal_gas: bool,
-               z_factor_model: &str, oil_model: &str, surface_tension_model: &str, p_sep: f64, T_sep: f64,
+               z_factor_model: &str, oil_model: &str, surface_tension_model: &str, sigma_w: f64, p_sep: f64, T_sep: f64,
                p_bubble: Option<f64>, table: Option<HashMap<String, Vec<f64>>>,
                friction: &str, f_D: Option<f64>, roughness: Option<f64>, correlation: Option<&str>,
                h: f64, frictional_heating: bool, gravity_term: bool, lift_gas_mixing: bool, joule_thomson: bool,
@@ -129,7 +129,10 @@ mod _core {
             let surface_tension = match surface_tension_model {
                 "oil" => SurfaceTensionModel::Oil,
                 "liquid" => SurfaceTensionModel::Liquid,
-                m => return Err(PyValueError::new_err(format!("surface tension model {m:?} is not 'oil' or 'liquid'"))),
+                "mixed" if sigma_w.is_finite() && sigma_w > 0.0 => SurfaceTensionModel::Mixed { sigma_w },
+                "mixed" => return Err(PyValueError::new_err(format!("sigma_w {sigma_w} is not positive and finite"))),
+                m => return Err(PyValueError::new_err(format!(
+                    "surface tension model {m:?} is not 'mixed', 'oil' or 'liquid'"))),
             };
             let friction = match (friction, f_D, roughness, correlation) {
                 ("fixed", Some(f_d), _, _) => Friction::FixedFactor { f_d },

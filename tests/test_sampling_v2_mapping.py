@@ -367,7 +367,7 @@ def test_every_drawn_well_maps_to_a_v2_well(wells):
         assert fluid.pvt == black
         assert (fluid.rho_w, fluid.gor, fluid.wlr) == (w['rho_w'], w['R_go'], w['wlr'])
         assert (fluid.cp_g, fluid.cp_o, fluid.cp_w) == (w['cp_g'], w['cp_o'], w['cp_w'])
-        assert fluid.surface_tension_model == 'oil'
+        assert fluid.surface_tension_model == 'mixed' and fluid.sigma_w == 0.055
         assert wp.friction == RoughnessFriction(roughness=w['roughness'], correlation='chen')
         assert wp.thermal.h == w['h'] and wp.slip is V2_SLIP
         # A well whose bean the generation has not sized yet has its largest choke (SMP-77)

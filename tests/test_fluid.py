@@ -13,11 +13,13 @@ from manywells.pvt import (
 )
 import dataclasses
 
+import casadi as ca
+
 from manywells.units import M_AIR, CF_PSI, CF_BAR
 from manywells.pvt.dead_oil import DeadOil, dead_oil_surface_tension
 from manywells.pvt.black_oil import BlackOil
 from manywells.pvt.fluid import FluidModel
-from manywells.pvt.water import water_viscosity
+from manywells.pvt.water import SIGMA_W, water_viscosity
 
 RHO_L = 800.0  # Liquid density at the point (kg/m3); the 'oil' surface tension model does not use it
 
@@ -301,6 +303,8 @@ class TestFrozenAndValidated:
             ('p_sep', lambda: BlackOil(p_sep=0.0)),  # gave a bare 'math domain error'
             ('T_sep', lambda: BlackOil(T_sep=float('inf'))),
             ('gor', lambda: FluidModel(gor=float('nan'))),
+            ('sigma_w', lambda: FluidModel(sigma_w=0.0)),
+            ('sigma_w', lambda: FluidModel(sigma_w=float('inf'))),
         ],
     )
     def test_non_physical_inputs(self, field, make):
@@ -317,10 +321,71 @@ class TestSurfaceTensionModels:
             assert float(fl.surface_tension(100.0, T, rho_l)) == float(dead_oil_surface_tension(rho_l, T))
 
     def test_oil_model_ignores_the_local_liquid_density(self):
-        fl = FluidModel(pvt=DeadOil())
+        fl = FluidModel(pvt=DeadOil(), surface_tension_model='oil')
         T = 330.0
         assert float(fl.surface_tension(100.0, T, 750.0)) == float(dead_oil_surface_tension(fl.rho_o, T))
         assert float(fl.surface_tension(100.0, T, 950.0)) == float(dead_oil_surface_tension(fl.rho_o, T))
+
+
+class TestMixedSurfaceTension:
+    """PVT-MIX-11: the gas-oil tension of PVT-MIX-7 and the gas-water tension of PVT-WAT-4, weighted by the in-situ
+    water fraction of the liquid (specs/features/023-water-surface-tension.md)."""
+
+    PVT = BlackOil(rho_o=density_from_api(35), rho_g=gas_density_from_sg(0.65))
+    POINTS = ((20.0, 300.0), (100.0, 350.0), (250.0, 400.0))
+
+    def fluids(self, wlr, pvt=None, **kw):
+        pvt = pvt or self.PVT
+        return (
+            FluidModel(pvt=pvt, gor=150.0, wlr=wlr, **kw),
+            FluidModel(pvt=pvt, gor=150.0, wlr=wlr, surface_tension_model='oil'),
+        )
+
+    def test_is_the_default_with_its_gas_water_tension(self):
+        fl = FluidModel()
+        assert fl.surface_tension_model == 'mixed' and fl.sigma_w == SIGMA_W == 0.055
+
+    def test_without_water_it_is_the_oil_model_exactly(self):
+        mixed, oil = self.fluids(0.0)
+        for p, T in self.POINTS:
+            assert float(mixed.surface_tension(p, T, 800.0)) == float(oil.surface_tension(p, T, 800.0))
+
+    def test_with_dead_oil_the_weight_is_the_water_liquid_ratio(self):
+        for wlr in (0.2, 0.7):
+            mixed, oil = self.fluids(wlr, pvt=DeadOil())
+            for p, T in self.POINTS:
+                sigma_o = float(oil.surface_tension(p, T, 0.0))
+                expected = wlr * SIGMA_W + (1 - wlr) * sigma_o
+                assert float(mixed.surface_tension(p, T, 0.0)) == pytest.approx(expected, rel=1e-14)
+
+    def test_the_weight_is_the_in_situ_water_fraction(self):
+        """Below the water-liquid ratio where the oil swells, the weight of the viscosity (PVT-MIX-8)."""
+        mixed, oil = self.fluids(0.5)
+        p, T = 250.0, 380.0
+        lambda_w = mixed.wlr / float(mixed.liquid_fvf(p, T))
+        assert lambda_w < mixed.wlr
+        sigma_o = float(oil.surface_tension(p, T, 0.0))
+        expected = lambda_w * SIGMA_W + (1 - lambda_w) * sigma_o
+        assert float(mixed.surface_tension(p, T, 0.0)) == pytest.approx(expected, rel=1e-14)
+
+    def test_rises_with_water_towards_the_gas_water_tension(self):
+        for p, T in self.POINTS:
+            sigmas = [float(self.fluids(wlr)[0].surface_tension(p, T, 0.0)) for wlr in (0.0, 0.3, 0.6, 0.9, 0.999)]
+            assert sigmas[0] < SIGMA_W
+            assert all(a < b for a, b in zip(sigmas, sigmas[1:]))
+            assert sigmas[-1] == pytest.approx(SIGMA_W, rel=2e-3)
+
+    def test_takes_the_fluids_gas_water_tension(self):
+        lo, _ = self.fluids(0.6, sigma_w=0.04)
+        hi, _ = self.fluids(0.6, sigma_w=0.07)
+        assert float(lo.surface_tension(100.0, 350.0, 0.0)) < float(hi.surface_tension(100.0, 350.0, 0.0))
+
+    def test_symbolic_equals_float(self):
+        mixed, _ = self.fluids(0.5)
+        p, T = ca.SX.sym('p'), ca.SX.sym('T')
+        f = ca.Function('sigma', [p, T], [mixed.surface_tension(p, T, 0.0)])
+        for pv, Tv in self.POINTS:
+            assert float(f(pv, Tv)) == pytest.approx(float(mixed.surface_tension(pv, Tv, 0.0)), rel=1e-14)
 
 
 class TestPhaseRates:

@@ -74,12 +74,19 @@ class Table:
 # Develop's calls that the tables pin
 
 
-def fluid(api=35.0, sg_gas=0.65, gor=150.0, wlr=0.0, p_bubble=None):
+def fluid(api=35.0, sg_gas=0.65, gor=150.0, wlr=0.0, p_bubble=None, surface_tension_model='mixed'):
     return FluidModel(
         pvt=BlackOil(rho_o=density_from_api(api), rho_g=gas_density_from_sg(sg_gas), p_bubble=p_bubble),
         gor=gor,
         wlr=wlr,
+        surface_tension_model=surface_tension_model,
     )
+
+
+def mixed_surface_tension(api, sg_gas, gor, wlr, p, T):
+    """PVT-MIX-11 at (p, T), the liquid density the fluid's own there (PVT-MIX-11 does not use it)."""
+    fl = fluid(api, sg_gas, gor=gor, wlr=wlr)
+    return fl.surface_tension(p, T, fl.liquid_density(p, T))
 
 
 def state(alpha, v_g, v_l, rho_g, rho_l, p=100.0, T=350.0):
@@ -820,7 +827,23 @@ TABLES = [
         ('api', 'sg_gas', 'p', 'T', 'rho_l'),
         ('sigma',),
         ((35.0, 0.65, 100.0, 350.0, 700.0), (35.0, 0.65, 250.0, 380.0, 700.0), (25.0, 0.8, 30.0, 300.0, 900.0)),
-        lambda api, sg_gas, p, T, rho_l: fluid(api, sg_gas).surface_tension(p, T, rho_l),
+        lambda api, sg_gas, p, T, rho_l: fluid(api, sg_gas, surface_tension_model='oil').surface_tension(p, T, rho_l),
+    ),
+    # PVT-MIX-11: the issue's point (35 API, 100 bar, 350 K) without water, at half and at 0.9, a heavier oil cold at
+    # low pressure, and a light oil hot at high pressure with water nearly all of the liquid
+    Table(
+        'pvt/mixture.md',
+        'PVT-MIX-11',
+        ('api', 'sg_gas', 'gor', 'wlr', 'p', 'T'),
+        ('sigma',),
+        (
+            (35.0, 0.65, 150.0, 0.0, 100.0, 350.0),
+            (35.0, 0.65, 150.0, 0.5, 100.0, 350.0),
+            (35.0, 0.65, 150.0, 0.9, 100.0, 350.0),
+            (25.0, 0.8, 50.0, 0.3, 30.0, 300.0),
+            (45.0, 0.7, 300.0, 0.95, 250.0, 400.0),
+        ),
+        mixed_surface_tension,
     ),
     Table(
         'pvt/mixture.md',

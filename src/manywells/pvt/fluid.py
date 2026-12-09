@@ -16,11 +16,11 @@ from manywells.pvt import mixture_viscosity
 from manywells.pvt.black_oil import BlackOil
 from manywells.pvt.dead_oil import dead_oil_surface_tension
 from manywells.pvt.model import PVTModel
-from manywells.pvt.water import water_viscosity
+from manywells.pvt.water import SIGMA_W, water_viscosity
 from manywells.units import CF_RS
 
 
-SURFACE_TENSION_MODELS = ('oil', 'liquid')
+SURFACE_TENSION_MODELS = ('mixed', 'oil', 'liquid')
 
 
 @dataclass(frozen=True)
@@ -32,9 +32,11 @@ class FluidModel:
     with gas dissolving into the oil), each with its gas law ('ideal', 'dak' or 'papay'), or PVTTable (a table on a
     (p, T) grid; a PVTTableSet's tables at several GORs are read at gor). FluidModel holds the
     stream: the water, the gas-oil and water-liquid ratios at standard conditions and the heat capacities, and
-    mixes oil and water into one liquid. The surface tension model chooses the density the dead-oil correlation is
-    evaluated at: the oil's at standard conditions with a live-oil correction ('oil'), or the local liquid density
-    ('liquid', as in v1.0.0).
+    mixes oil and water into one liquid. The surface tension model chooses how the gas-liquid surface tension is
+    formed: the gas-oil tension ('oil': the dead-oil correlation at the oil's density at standard conditions, with a
+    live-oil correction, or a table's own) and the gas-water tension sigma_w weighted by the in-situ water fraction of
+    the liquid ('mixed', the default), the gas-oil tension alone ('oil'), or the dead-oil correlation at the local
+    liquid density ('liquid', as in v1.0.0).
 
     All pressures, in fields and method arguments, are in bar; temperatures in Kelvin.
 
@@ -53,12 +55,14 @@ class FluidModel:
     gor: float = 200.0  # Gas-oil ratio (Sm3/Sm3)
     wlr: float = 0.0  # Water-liquid ratio (also known as water cut), in [0, 1)
 
-    surface_tension_model: str = 'oil'  # One of SURFACE_TENSION_MODELS
+    surface_tension_model: str = 'mixed'  # One of SURFACE_TENSION_MODELS
 
     # Heat capacities (J/kg/K)
     cp_g: float = 2225.0
     cp_o: float = 2000.0
     cp_w: float = 4184.0
+
+    sigma_w: float = SIGMA_W  # Gas-water surface tension (J/m2), used by surface_tension_model='mixed' (PVT-WAT-4)
 
     def __post_init__(self):
         if not isinstance(self.pvt, PVTModel):
@@ -67,7 +71,7 @@ class FluidModel:
             raise ValueError(f'Unknown surface_tension_model: {self.surface_tension_model!r}')
         if not 0 <= self.wlr < 1:
             raise ValueError('Water-liquid ratio must be in [0, 1)')
-        for name in ('rho_w', 'cp_g', 'cp_o', 'cp_w'):
+        for name in ('rho_w', 'cp_g', 'cp_o', 'cp_w', 'sigma_w'):
             if not (math.isfinite(getattr(self, name)) and getattr(self, name) > 0):
                 raise ValueError(f'{name} must be positive and finite, got {getattr(self, name)}')
         if not (math.isfinite(self.gor) and self.gor >= 0):
@@ -259,10 +263,13 @@ class FluidModel:
         """
         Gas-liquid surface tension at a point (CasADi-compatible).
 
-        With surface_tension_model='oil', the dead-oil correlation at the oil
-        density at standard conditions; for black oil, the Abdul-Majeed
-        correction reduces it to account for dissolved gas.  With 'liquid',
-        the dead-oil correlation at the local liquid density, as in v1.0.0.
+        With surface_tension_model='oil', the gas-oil tension: the dead-oil
+        correlation at the oil density at standard conditions; for black oil,
+        the Abdul-Majeed correction reduces it to account for dissolved gas; a
+        table's own where it has one.  With 'mixed', the gas-oil tension and
+        the gas-water tension sigma_w weighted by the in-situ water fraction of
+        the liquid, as in the liquid viscosity.  With 'liquid', the dead-oil
+        correlation at the local liquid density, as in v1.0.0.
 
         :param p: Pressure (bar), may be CasADi symbolic
         :param T: Temperature (K), may be CasADi symbolic
@@ -271,7 +278,11 @@ class FluidModel:
         """
         if self.surface_tension_model == 'liquid':
             return dead_oil_surface_tension(rho_l, T)  # spec: PVT-MIX-5
-        return self._hc.oil_surface_tension(p, T)  # spec: PVT-MIX-7
+        sigma_o = self._hc.oil_surface_tension(p, T)  # spec: PVT-MIX-7
+        if self.surface_tension_model == 'oil':
+            return sigma_o
+        lambda_w = self.wlr / self.liquid_fvf(p, T)  # In-situ water fraction of the liquid (PVT-MIX-6)
+        return lambda_w * self.sigma_w + (1 - lambda_w) * sigma_o  # spec: PVT-MIX-11
 
     def dissolved_gas(self, p, T, w_o):  # spec: PVT-OIL-13
         """

@@ -69,6 +69,7 @@ FEATURES = (
     '020',
     '021',
     '022',
+    '023',
 )
 
 
@@ -93,6 +94,8 @@ def features(wp) -> frozenset:
         out.add('020')
     if fluid.surface_tension_model != 'liquid':
         out.add('003')
+    if fluid.surface_tension_model == 'mixed' and fluid.wlr > 0:
+        out.add('023')
     if type(wp.friction) is RoughnessFriction:
         out.add('004')
     if fluid.pvt.gas_law != 'ideal':
@@ -303,6 +306,7 @@ OVERLAYS = {
     'black oil': black_oil,
     'bubble point': bubble_point,
     'oil surface tension': fluid(surface_tension_model='oil'),
+    'mixed surface tension': fluid(surface_tension_model='mixed'),
     'chen': lambda wp, bc: (replace(wp, friction=RoughnessFriction(roughness=4.5e-5, correlation='chen')), bc),
     'haaland': lambda wp, bc: (replace(wp, friction=RoughnessFriction(roughness=4.5e-5, correlation='haaland')), bc),
     'lift-gas temperature': lift_gas_temperature,
@@ -395,6 +399,7 @@ DEVELOP_OVERLAYS = (
     'dead oil',
     'ideal gas',
     'liquid surface tension',
+    'oil surface tension',
     'fixed f_D',
     'haaland',
     'no frictional heating',
@@ -465,6 +470,12 @@ def matrix() -> list:
         Configuration('develop', ('gas well', 'valve at 50%')),
         Configuration('develop', ('gas well', 'pvt table')),
         Configuration('develop', ('deviated', 'gas well')),
+    ]
+    out += [
+        Configuration('W1', ('water', 'mixed surface tension')),
+        Configuration('W2', ('black oil', 'water', 'mixed surface tension')),
+        Configuration('develop', ('water', 'oil surface tension')),
+        Configuration('develop', ('gas well', 'oil surface tension')),
     ]
     return out
 
@@ -553,6 +564,7 @@ COMPARISON = {
         'ideal gas',
         'papay',
         'liquid surface tension',
+        'oil surface tension',
         'haaland',
         'fixed f_D',
         'no frictional heating',
