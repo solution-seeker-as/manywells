@@ -111,6 +111,7 @@ pub mod test_wells {
     use crate::geometry::tests::{survey, vertical};
     use crate::pvt::fluid::{FluidInputs, SurfaceTensionModel, ZFactorModel};
     use crate::pvt::table::Table;
+    use crate::pvt::water::SIGMA_W;
     use crate::units::{P_REF, T_REF};
     use std::sync::Arc;
 
@@ -186,6 +187,14 @@ pub mod test_wells {
     pub fn w1_black_oil(n_cells: usize) -> (WellSpec, OperatingPoint) {
         let (mut spec, op) = w1_real_gas(n_cells);
         spec.fluid = Fluid::new(FluidInputs { black_oil: true, wlr: 0.3, surface_tension: SurfaceTensionModel::Oil,
+                                              ..spec.fluid.inputs.clone() });
+        (spec, op)
+    }
+
+    /// W1 with develop's model and the surface tension of oil and water mixed by in-situ volume (023)
+    pub fn w1_mixed(n_cells: usize) -> (WellSpec, OperatingPoint) {
+        let (mut spec, op) = w1_develop(n_cells);
+        spec.fluid = Fluid::new(FluidInputs { surface_tension: SurfaceTensionModel::Mixed { sigma_w: SIGMA_W },
                                               ..spec.fluid.inputs.clone() });
         (spec, op)
     }
@@ -397,6 +406,16 @@ pub mod test_wells {
         gas_well(w2_valve(n_cells))
     }
 
+    /// The gas well with Joule-Thomson cooling and the surface tension of oil and water mixed by in-situ volume,
+    /// where the water is most of the liquid (022, 023)
+    pub fn gas_well_mixed(n_cells: usize) -> (WellSpec, OperatingPoint) {
+        let (mut spec, op) = gas_well_joule_thomson(n_cells);
+        let surface_tension = SurfaceTensionModel::Mixed { sigma_w: SIGMA_W };
+        spec.fluid = Fluid::new(FluidInputs { wlr: 0.8, surface_tension,
+                                              ..spec.fluid.inputs.clone() });
+        (spec, op)
+    }
+
     /// Every test well
     pub fn all(n_cells: usize) -> Vec<(&'static str, WellSpec, OperatingPoint)> {
         let named = |name, (spec, op)| (name, spec, op);
@@ -414,7 +433,8 @@ pub mod test_wells {
              named("w2_valve", w2_valve(n_cells)), named("w1_valve_no_mixing", w1_valve_no_mixing(n_cells)),
              named("w2_forchheimer", w2_forchheimer(n_cells)),
              named("gas_well_joule_thomson", gas_well_joule_thomson(n_cells)),
-             named("gas_well_valve", gas_well_valve(n_cells))]
+             named("gas_well_valve", gas_well_valve(n_cells)), named("w1_mixed", w1_mixed(n_cells)),
+             named("gas_well_mixed", gas_well_mixed(n_cells))]
     }
 }
 

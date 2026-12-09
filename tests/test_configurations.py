@@ -151,6 +151,7 @@ def test_v2_rejects_other_options():
         ),
         (dict(fluid=dataclasses.replace(fluid, pvt=DeadOil())), 'pvt is DeadOil'),
         (dict(fluid=dataclasses.replace(fluid, surface_tension_model='liquid')), 'surface_tension_model'),
+        (dict(fluid=dataclasses.replace(fluid, surface_tension_model='oil')), "surface_tension_model is 'oil'"),
         (dict(friction=dataclasses.replace(wp.friction, correlation='haaland')), 'not RoughnessFriction with Chen'),
         (dict(thermal=dataclasses.replace(wp.thermal, joule_thomson=False)), 'joule_thomson is off'),
         (dict(slip=SlipModel(regime_model='fitted')), "not v2.0.0's five regimes"),

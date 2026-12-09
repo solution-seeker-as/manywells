@@ -14,7 +14,7 @@ The liquid phase is oil and water mixed, with no slip between them (paper §4). 
 
 $x_o = f_o/(f_o + f_w)$ is the oil mass fraction of the liquid, from the mass fractions $f_o$ and $f_w$ of the reservoir inflow. In `v1.0.0` the mixing is applied by the sampler, before the simulator is built: the simulator takes $\rho_l$ and $c_{pl}$ as parameters.
 
-In `develop` the fluid model (`FluidModel`) takes the phase densities at standard conditions $\rho_o$ and $\rho_{g,\text{sc}}$ (from its PVT model, `pvt`) and $\rho_w$, the gas–oil ratio $R_{go}$ and the water–liquid ratio $\alpha_{w,l}$ (both at standard conditions, `gor` and `wlr`), and the heat capacities $c_{pg}$, $c_{po}$ and $c_{pw}$; PVT-MIX-10 derives the rest. Its `surface_tension(p, T, rho_l)` takes the point's liquid density, which PVT-MIX-5 needs, and its `surface_tension_model` chooses PVT-MIX-5 (`'liquid'`) or PVT-MIX-7 (`'oil'`).
+In `develop` the fluid model (`FluidModel`) takes the phase densities at standard conditions $\rho_o$ and $\rho_{g,\text{sc}}$ (from its PVT model, `pvt`) and $\rho_w$, the gas–oil ratio $R_{go}$ and the water–liquid ratio $\alpha_{w,l}$ (both at standard conditions, `gor` and `wlr`), and the heat capacities $c_{pg}$, $c_{po}$ and $c_{pw}$; PVT-MIX-10 derives the rest. Its `surface_tension(p, T, rho_l)` takes the point's liquid density, which PVT-MIX-5 needs, and its `surface_tension_model` chooses PVT-MIX-5 (`'liquid'`), PVT-MIX-7 (`'oil'`) or PVT-MIX-11 (`'mixed'`, the default), with the gas–water tension of PVT-WAT-4 its field `sigma_w`.
 
 ## Equations
 
@@ -60,7 +60,15 @@ Until 2026-10-28, PVT-MIX-6 mixed $\rho_{lo}$ and $\rho_w$ by $\alpha_{w,l}$, th
 
 $$\sigma = \sigma_{lo}\big(\sigma_{od}(\rho_o, T),\ R_{so}(p, T)\big)$$
 
-the dead-oil correlation at the oil's density at standard conditions, with the live-oil correction of PVT-OIL-12 for black oil (none for dead oil) at the $R_{so}$ of PVT-OIL-15, whatever the water fraction (`specs/discrepancies.md`, D-8). With dead oil and no water it equals PVT-MIX-5 at roots, where $\rho_l = \rho_o$, but not away from them. Used by `develop`'s default.
+the dead-oil correlation at the oil's density at standard conditions, with the live-oil correction of PVT-OIL-12 for black oil (none for dead oil) at the $R_{so}$ of PVT-OIL-15, whatever the water fraction (`specs/discrepancies.md`, D-8). With dead oil and no water it equals PVT-MIX-5 at roots, where $\rho_l = \rho_o$, but not away from them. Used by `develop` with `surface_tension_model='oil'`, and as the gas–oil tension of PVT-MIX-11. It was `develop`'s default until feature 023 (2026-12-09).
+
+### PVT-MIX-11 · Surface tension from oil and water
+
+$$\sigma = \lambda_w\sigma_{gw} + (1 - \lambda_w)\thinspace\sigma_{go}, \qquad \lambda_w = \frac{\alpha_{w,l}B_w}{B_l},$$
+
+with $\sigma_{go}$ the gas–oil tension of PVT-MIX-7 at $(p, T)$, $\sigma_{gw}$ the gas–water tension of PVT-WAT-4, and $\lambda_w$ the in-situ water fraction of the liquid of PVT-MIX-6, with $B_w = 1$, the weight PVT-MIX-8 gives the viscosities. At $\alpha_{w,l} = 0$ it is PVT-MIX-7 exactly; with dead oil $\lambda_w = \alpha_{w,l}$. Used by the slip model (SLIP-4, SLIP-6, SLIP-12). Used by `develop`'s default and `v2.0.0`.
+
+Brill and Mukherjee's rule for oil and water without slip between them (1999, §3.3.3, Eq. 3.17), whose in-situ oil and water fractions (Eq. 3.9) are $1 - \lambda_w$ and $\lambda_w$; they mix the density (PVT-MIX-6) and the viscosity (PVT-MIX-8) by the same fractions. A convention, stated there without derivation, not a derived law. The alternative takes the continuous phase's tension where the gas touches only that phase (Sarica and Zhang 2006, p. 27); its inversion fraction has no source. Decided by Bjarne, 2026-12-09 (`specs/features/023-water-surface-tension.md`, which gives the alternatives and their measured effect).
 
 ### PVT-MIX-8 · Liquid viscosity
 
@@ -98,7 +106,8 @@ per unit volume of stock-tank oil, with $0 \le \alpha_{w,l} < 1$. The `v1.0.0` c
 | Liquid density with black oil or a PVT table, oil and water mixed by in-situ volume | PVT-MIX-6 | `develop` default, and with `pvt=PVTTable(...)` |
 | Mixing of oil and water | PVT-MIX-2 to PVT-MIX-4 | the `v1.0.0` sampler; `develop`'s fluid model, by the water–liquid ratio at standard conditions (PVT-MIX-10) |
 | Surface tension from the liquid density | PVT-MIX-5 | `v1.0.0`; `develop` with `surface_tension_model='liquid'` |
-| Surface tension from the oil density, with a live-oil correction | PVT-MIX-7 | `develop` default |
+| Surface tension from the oil density, with a live-oil correction | PVT-MIX-7 | `develop` with `surface_tension_model='oil'` |
+| Surface tension from the oil and the water, by in-situ volume | PVT-MIX-11, PVT-WAT-4 | `develop` default, `v2.0.0` |
 | Liquid and mixture viscosity, for friction | PVT-MIX-8, PVT-MIX-9 | `develop`'s `RoughnessFriction` |
 
 ## Safeguards
@@ -113,7 +122,9 @@ PVT-MIX-9 has none. Its $x_g$ is $0/0$ at a point through which nothing flows, $
 - Hasan, Kabir and Sayarpour (2010), Eq. (A-3) and the Nomenclature, for PVT-MIX-9.
 - Hasan and Kabir (2018), *Fluid flow and heat transfer in wellbores*, 2nd ed., Society of Petroleum Engineers, §3.4, Field Example 3.1, a worked example of PVT-MIX-9.
 - `fluids` 1.3.1 (Caleb Bell, MIT licence), for the independent checks of `plans/evidence/independent_checks.py`.
-- Feature specs `specs/features/003-surface-tension.md` and `005-fluid-model.md`.
+- Sarica, C. and Zhang, H.-Q. (2006), *Development of Next Generation Multiphase Pipe Flow Prediction Tools*, semi-annual technical report, December 2005 to May 2006, U.S. DOE award DE-FC26-03NT15403, OSTI 890704, p. 27, for the continuous phase's tension, the alternative to PVT-MIX-11.
+- Brill, J. P. and Mukherjee, H. (1999), *Multiphase flow in wells*, SPE Monograph 17, §3.3.3, p. 21, Eqs. 3.9, 3.16 and 3.17, for PVT-MIX-11.
+- Feature specs `specs/features/003-surface-tension.md`, `005-fluid-model.md` and `023-water-surface-tension.md`.
 
 ## Test vectors
 
@@ -153,6 +164,16 @@ Generated by `specs/tools/make_develop_vectors.py` from develop (casadi 3.8.1): 
 | 35.0 | 0.65 | 250.0 | 380.0 | 700.0 | 0.0037099021593460144 |
 | 25.0 | 0.8 | 30.0 | 300.0 | 900.0 | 0.02478627716574904 |
 
+### PVT-MIX-11
+
+| api | sg_gas | gor | wlr | p | T | → sigma |
+|---|---|---|---|---|---|---|
+| 35.0 | 0.65 | 150.0 | 0.0 | 100.0 | 350.0 | 0.012422595535172514 |
+| 35.0 | 0.65 | 150.0 | 0.5 | 100.0 | 350.0 | 0.03196981992386399 |
+| 35.0 | 0.65 | 150.0 | 0.9 | 100.0 | 350.0 | 0.05007142666239809 |
+| 25.0 | 0.8 | 50.0 | 0.3 | 30.0 | 300.0 | 0.03358676815461421 |
+| 45.0 | 0.7 | 300.0 | 0.95 | 250.0 | 400.0 | 0.05100408990163218 |
+
 ### PVT-MIX-8
 
 | api | sg_gas | wlr | p | T | → mu_l |
@@ -191,3 +212,4 @@ Generated by `specs/tools/make_develop_vectors.py` from develop (casadi 3.8.1): 
 | PVT-MIX-8 | — | — | vectors; property: tests/test_fluid.py (the in-situ water fraction) |
 | PVT-MIX-9 | — | — | vectors; property: tests/test_pvt.py |
 | PVT-MIX-10 | — | — | vectors; property: tests/test_configurations.py (the v1.0.0 mapping) |
+| PVT-MIX-11 | — | — | vectors; property: tests/test_fluid.py (PVT-MIX-7 without water, the dead oil's mix, the rise with water) |

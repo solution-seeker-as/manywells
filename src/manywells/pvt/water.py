@@ -5,12 +5,17 @@ Commercial use requires a license from Solution Seeker AS.
 
 Water thermophysical properties (CasADi-compatible).
 
-Formation volume factor and viscosity.
+Formation volume factor, viscosity and the gas-water surface tension.
 """
 
 import casadi as ca
 
 from manywells.units import P_REF
+
+# Gas-water surface tension (J/m2), a constant: the median of the measured methane-water tension at the v2 sampler's
+# states where water is most of the liquid (Kashefi et al. 2016; specs/features/023-water-surface-tension.md). The
+# default of FluidModel.sigma_w, which PVT-MIX-11 uses.
+SIGMA_W = 0.055  # spec: PVT-WAT-4
 
 
 def water_fvf(p, T, p_ref=P_REF, c_w=4.5e-10):

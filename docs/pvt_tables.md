@@ -16,7 +16,7 @@ A table gives the oil's and the gas's properties at the nodes of a grid of press
 | `Z` | – | the free gas's z-factor | required |
 | `mu_o` | Pa s | oil viscosity | optional |
 | `mu_g` | Pa s | gas viscosity | optional |
-| `sigma` | J/m² | gas-oil surface tension | optional |
+| `sigma` | J/m² | gas-oil surface tension, which the fluid weights with the water's (PVT-MIX-11) | optional |
 
 Two densities at standard conditions go with the columns: the stock-tank oil's, `rho_o`, and the gas's, `rho_g`
 (kg/m³). The columns mean what they do in the balances, per Sm³ of stock-tank oil:

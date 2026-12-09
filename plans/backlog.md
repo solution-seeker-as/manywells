@@ -18,6 +18,20 @@ not in the repo. Its suspicions that it could not confirm are in section 6.
 
 ## 1. Bugs and corrections
 
+### 1.15 The gas–oil surface tension of light oils and condensates
+
+**[needs sign-off]** *From feature 023's measurements, 2026-12-09; logged at Bjarne's ruling of the
+same day (`specs/features/023-water-surface-tension.md`, Findings).* PVT-MIX-7's gas–oil tension
+falls to 0.019 mN/m at the 5th percentile of the grid points of the v2 sampler's volatile oils and
+to 0.045 mN/m of its condensates (beta2 `sol-2`, 200 wells of each class): their $R_{so}$ lies far
+above the 208 Sm³/Sm³ to which Abdul-Majeed and Abu Al-Soof fitted the live-oil correction
+(PVT-OIL-12), and `validity.md`'s Sampler column for PVT-OIL-12 predates the v2 sampler. Whether the
+values are wrong is unchecked: a near-critical fluid's tension does fall below 1 mN/m. The tension
+enters the slip model at the power 1/4, so a tension 100 times too low puts $v_{gc}$ and
+$v_{\infty b}$ 3.2 times too low. A check against a correlation for light oils and condensates (a
+parachor) or a PVT table's `sigma` column would settle it, after the validity row is brought to the
+v2 sampler's range.
+
 ## 2. Robustness and API quality
 
 ### 2.9 The root searches miss roots the other backend finds
@@ -58,6 +72,11 @@ set does not show this: both backends pass it at 100%.
     (`plans/sampler-redesign/r6-measurements.md`, Backends). Logged at
     Bjarne's ruling of 2026-11-06 (checkpoint H4); the generation does not use
     CasADi's search once the retry is dropped (H1).
+  - Feature 023, with the water's surface tension: the CasADi search misses
+    the stable root of `tests/test_model_properties.py`'s loaded gas well at
+    $p_r = 40$ bar with 0.2 kg/s of lift gas (20.81 bar); every start reaches
+    the unstable root at 27.42 bar. The test pins the gas–oil tension. On 180
+    comparison wells of the groups 023 touches it missed none.
 - **Roots only the CasADi search finds.** Where the slip law has several void
   fractions, the core misses roots on other branches (`develop#17`, 015 Finding
   2). With the profile scale at $\kappa_0 \le 0.5$ (020), it misses a second

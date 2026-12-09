@@ -54,7 +54,7 @@ SLIP = dict(
     lambda_floor=0.1,
     profile_scale=1.0,
 )
-STREAM = dict(rho_w=1025.0, cp_g=2225.0, cp_o=2000.0, cp_w=4184.0, surface_tension_model='oil')
+STREAM = dict(rho_w=1025.0, cp_g=2225.0, cp_o=2000.0, cp_w=4184.0, surface_tension_model='mixed', sigma_w=0.055)
 
 
 def _grid(md, tvd):
@@ -177,7 +177,7 @@ def v2_inputs(w):
         geometry=WellGeometry(md_survey=np.array(w['grid']['md']), tvd_survey=np.array(w['grid']['tvd']), D=w['D']),
         fluid=FluidModel(
             pvt=_pvt(f),
-            **{k: f[k] for k in ('rho_w', 'gor', 'wlr', 'surface_tension_model', 'cp_g', 'cp_o', 'cp_w')},
+            **{k: f[k] for k in ('rho_w', 'gor', 'wlr', 'surface_tension_model', 'sigma_w', 'cp_g', 'cp_o', 'cp_w')},
         ),
         friction=RoughnessFriction(**w['friction']),
         thermal=ThermalModel(**w['thermal']),

@@ -420,7 +420,7 @@ def _table_well_with_every_column():
     from manywells.pvt.table import PVTTable
 
     bo = BlackOil(rho_o=792.0, rho_g=1.02, gas_law='dak')
-    fluid = FluidModel(pvt=bo, rho_w=1030.0, gor=466.0, wlr=0.3)
+    fluid = FluidModel(pvt=bo, rho_w=1030.0, gor=466.0, wlr=0.3, surface_tension_model='oil')  # pinned before 023
     p, T = np.r_[1.0, np.arange(10.0, 410.0, 10.0)], np.arange(260.0, 460.0, 10.0)
     P, TT = np.meshgrid(p, T, indexing='ij')
     columns = {

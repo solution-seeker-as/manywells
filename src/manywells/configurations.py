@@ -173,8 +173,8 @@ def differences(wp: WellProperties, configuration: str) -> list:
             out.append(f'fluid: pvt is {type(fluid.pvt).__name__}, not BlackOil, PVTTable or PVTTableSet')
         elif type(fluid.pvt) is BlackOil and fluid.pvt.gas_law != 'dak':
             out.append(f"fluid: gas_law is {fluid.pvt.gas_law!r}, not 'dak'")
-        if fluid.surface_tension_model != 'oil':
-            out.append(f"fluid: surface_tension_model is {fluid.surface_tension_model!r}, not 'oil'")
+        if fluid.surface_tension_model != 'mixed':
+            out.append(f"fluid: surface_tension_model is {fluid.surface_tension_model!r}, not 'mixed'")
         if type(wp.friction) is not RoughnessFriction or wp.friction.correlation != 'chen':
             out.append(f'friction: {wp.friction}, not RoughnessFriction with Chen (FRIC-4)')
         out += [f'thermal: {k} is off' for k, v in thermal.items() if k in V2_THERMAL and not v]

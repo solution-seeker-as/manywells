@@ -547,6 +547,9 @@ RUST_ADAPTERS = {
         'surface_tension', p, T, rho_l, fluid=oil(api, sg_gas, surface_tension_model='oil')
     ),
     'PVT-MIX-8': lambda api, sg_gas, wlr, p, T: rust('liquid_viscosity', p, T, fluid=oil(api, sg_gas, wlr=wlr)),
+    'PVT-MIX-11': lambda api, sg_gas, gor, wlr, p, T: rust(
+        'surface_tension', p, T, 0.0, fluid=oil(api, sg_gas, gor, wlr, surface_tension_model='mixed')
+    ),
     'PVT-MIX-9': lambda mu_l, mu_g, alpha, rho_l, rho_g, v_g, v_l: rust(
         'mixture_viscosity', mu_l, mu_g, alpha, rho_l, rho_g, v_g, v_l
     ),

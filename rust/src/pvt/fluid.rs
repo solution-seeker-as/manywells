@@ -20,13 +20,17 @@ use crate::pvt::{gas, mixture, oil, water};
 use crate::smoothing::{max_approx, min_approx};
 use crate::units::{CF_BAR, CF_RS, M_AIR, P_REF, R_UNIVERSAL, T_REF};
 
-/// The density at which the dead-oil surface tension correlation is evaluated
+/// How the gas-liquid surface tension is formed, FluidModel.surface_tension_model
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SurfaceTensionModel {
-    /// The oil's at standard conditions, with the live-oil correction for black oil
+    /// The gas-oil tension: the dead-oil correlation at the oil's density at standard conditions, with the live-oil
+    /// correction for black oil, or a table's own
     Oil,
-    /// The local liquid density, as in v1.0.0
+    /// The dead-oil correlation at the local liquid density, as in v1.0.0
     Liquid,
+    /// The gas-oil tension and the gas-water tension sigma_w (J/m²), weighted by the in-situ water fraction of the
+    /// liquid
+    Mixed { sigma_w: f64 },
 }
 
 /// The z-factor of a real gas, FluidModel.z_factor_model
@@ -269,15 +273,24 @@ impl Fluid {
     pub fn surface_tension(&self, p: f64, t: f64, rho_l: f64) -> f64 {
         match self.inputs.surface_tension {
             SurfaceTensionModel::Liquid => mixture::liquid_surface_tension(rho_l, t),
-            SurfaceTensionModel::Oil => {
-                let sigma = || oil::dead_oil_surface_tension(self.inputs.rho_o, t); // spec: PVT-MIX-7
-                let live = || oil::live_oil_surface_tension(sigma(), self.rs(p, t) / CF_RS);
-                match &self.pvt {
-                    Pvt::DeadOil { .. } => sigma(),
-                    Pvt::BlackOil { .. } => live(),
-                    Pvt::Table { table, .. } => table.get(Column::Sigma, p, t).unwrap_or_else(live), // PVT-TAB-5
-                }
+            SurfaceTensionModel::Oil => self.oil_surface_tension(p, t),
+            SurfaceTensionModel::Mixed { sigma_w } => {
+                // In-situ water fraction of the liquid (PVT-MIX-6)
+                let lambda_w = self.inputs.wlr / self.liquid_fvf(p, t);
+                lambda_w * sigma_w + (1.0 - lambda_w) * self.oil_surface_tension(p, t) // spec: PVT-MIX-11
             }
+        }
+    }
+
+    /// Gas-oil surface tension (J/m²) at p (bar) and T (K): the dead-oil correlation at the oil's density at standard
+    /// conditions, corrected for the dissolved gas in black oil; a table's own, or the correlations at its R_so
+    fn oil_surface_tension(&self, p: f64, t: f64) -> f64 {
+        let sigma = || oil::dead_oil_surface_tension(self.inputs.rho_o, t); // spec: PVT-MIX-7
+        let live = || oil::live_oil_surface_tension(sigma(), self.rs(p, t) / CF_RS);
+        match &self.pvt {
+            Pvt::DeadOil { .. } => sigma(),
+            Pvt::BlackOil { .. } => live(),
+            Pvt::Table { table, .. } => table.get(Column::Sigma, p, t).unwrap_or_else(live), // PVT-TAB-5
         }
     }
 
