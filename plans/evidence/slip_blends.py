@@ -18,6 +18,10 @@ ManyWells or published: no real-well data is read.
     (ulimit -v 16000000; .venv/bin/python plans/evidence/slip_blends.py tpr)
     .venv/bin/python plans/evidence/slip_blends.py run DATASET N OUT [--processes P]
     (ulimit -v 16000000; .venv/bin/python plans/evidence/slip_blends.py report OUT [DATASET])
+    .venv/bin/python plans/evidence/slip_blends.py resolve DATASET N OUT [--processes P]
+    (ulimit -v 16000000; .venv/bin/python plans/evidence/slip_blends.py report_resolve OUT [DATASET])
+    (ulimit -v 16000000; .venv/bin/python plans/evidence/slip_blends.py tpr_rust)
+    (ulimit -v 16000000; .venv/bin/python plans/evidence/slip_blends.py pilot BEFORE AFTER)
 
 - `grid` compares the void fraction of each variant with Hasan et al.'s on feature 019's closure grid
   (five_regime_slip.py, grid(): 60 x 60 superficial velocities, two fluid states, three inclinations), at the width
@@ -37,8 +41,15 @@ ManyWells or published: no real-well data is read.
   and the change of each sample's gravity loss in the tubing at its operating point's state. That is a first-order
   estimate: no sample is solved again with a variant. With DATASET, it weights the shares by the classes' shares of
   the dataset's wells, since the sample takes N wells of each class.
+- `resolve` solves the same samples as `run` again on the Rust core through the options as implemented, the blends and
+  the large-pipe factor each on and off, with each tension; `report_resolve` gives the operating points lost and
+  gained and the change of PBH and of the rate. `tpr_rust` is `tpr`'s curve through the options on the core's march.
+- `pilot` compares two generations of the generator (scripts/data_generation/v2/generate_dataset.py) of the same kind
+  and seeds, BEFORE from develop and AFTER with the feature: each draw index's outcome, by fluid class, the redraws
+  and best rate of the wells both kept, and the samples both kept with the same draws, whose outputs differ by the
+  model alone.
 
-`run` uses a process pool: with Python 3.14, run it outside the sandbox (forkserver), under a memory cap (systemd-run).
+`run` and `resolve` use a process pool: with Python 3.14, run it outside the sandbox (forkserver), under a memory cap (systemd-run).
 """
 
 import argparse
@@ -674,6 +685,95 @@ def report(out, dataset=None):
                 print(f'    weighted by class: mean {m:+.2f} bar, beyond 1 bar {100 * b:.0f}%')
 
 
+# ----------------------------------------------------------------------------------------------------------------
+# pilot: the generator's pilot with the feature against develop's, with the same seeds (Acceptance, item 8)
+# ----------------------------------------------------------------------------------------------------------------
+
+PILOT_INPUTS = ('CHK', 'PDC', 'WGL', 'PRES', 'GOR', 'WLR')
+PILOT_OUTPUTS = ('PBH', 'PWH', 'WTOT', 'WGAS', 'WLIQ')
+
+
+def _generation(gen) -> dict:
+    """A generation's drawn wells (by draw index) and its samples with their wells' draw indices."""
+    data = next(p for p in sorted(Path(gen).glob('manywells-*')) if not p.name.endswith('-logs'))
+    drawn = pd.read_parquet(
+        data.with_name(data.name + '-logs') / 'drawn_wells.parquet',
+        columns=['draw_index', 'fluid_class', 'outcome', 'not_producible_reason', 'n_redraws', 'best_rate'],
+    ).set_index('draw_index')
+    for c in ('fluid_class', 'outcome', 'not_producible_reason'):  # Categories: as strings, so that labels can change
+        drawn[c] = drawn[c].astype(str)
+    wells = pd.read_parquet(data / 'wells.parquet', columns=['ID', 'draw_index'])
+    samples = pd.read_parquet(
+        data / 'samples.parquet', columns=['ID', 'slot', 'attempt', *PILOT_INPUTS, *PILOT_OUTPUTS]
+    )
+    return dict(drawn=drawn, samples=samples.merge(wells, on='ID').drop(columns='ID'))
+
+
+def pilot(before, after):
+    """
+    Two generations of the same kind with the same seeds, BEFORE from develop and AFTER with the feature: the outcome
+    of each draw index that both drew, by fluid class, the redraws of the wells both kept, the change of their best
+    rate, and the samples both kept with the same draws (the same well, slot, attempt and inputs), whose outputs then
+    differ by the model alone.
+    """
+    g = {'before': _generation(before), 'after': _generation(after)}
+    for name, gen in g.items():
+        d = gen['drawn']
+        kept = int((d['outcome'] == 'accepted').sum())
+        print(f'{name}: drawn {len(d)}, kept {kept}, {len(d) / kept:.3f} draws per kept well; '
+              f'{d["outcome"].value_counts().to_dict()}')  # fmt: skip
+
+    common = g['before']['drawn'].index.intersection(g['after']['drawn'].index)
+    b, a = g['before']['drawn'].loc[common], g['after']['drawn'].loc[common]
+
+    def label(d):
+        return d['outcome'].where(d['outcome'] != 'not_producible', 'np: ' + d['not_producible_reason'].astype(str))
+
+    print(f'\n== The {len(common)} draw indices both drew: outcome before (rows) against after (columns)')
+    print(pd.crosstab(label(b), label(a), margins=True).to_string())
+
+    acc_b, acc_a = b['outcome'] == 'accepted', a['outcome'] == 'accepted'
+    np_b, np_a = b['outcome'] == 'not_producible', a['outcome'] == 'not_producible'
+    by = pd.DataFrame(
+        {
+            'drawn': 1,
+            'kept before': acc_b,
+            'kept after': acc_a,
+            'kept -> not producible': acc_b & np_a,
+            'not producible -> kept': np_b & acc_a,
+        }
+    ).groupby(a['fluid_class'])
+    print('\n== By fluid class, of the draw indices both drew')
+    print(by.sum().reindex([c for c in CLASSES if c in by.groups]).astype(int).to_string())
+
+    both = acc_b & acc_a
+    print(f'\n== The {int(both.sum())} wells both kept: redraws per sample (mean), and the change of the best rate')
+    for c in CLASSES:
+        m = both & (a['fluid_class'] == c)
+        if not m.any():
+            continue
+        dr = 100 * (a.loc[m, 'best_rate'] / b.loc[m, 'best_rate'] - 1)
+        print(f'  {c:15s} {int(m.sum()):4d} wells  redraws per sample {b.loc[m, "n_redraws"].mean() / 200:.3f} -> '
+              f'{a.loc[m, "n_redraws"].mean() / 200:.3f}  d(best rate) {_q(dr, f=".1f")}%')  # fmt: skip
+
+    key = ['draw_index', 'slot']
+    s = g['before']['samples'].merge(g['after']['samples'], on=key, suffixes=('_b', '_a'))
+    same = s['attempt_b'] == s['attempt_a']
+    for c in PILOT_INPUTS:
+        same &= np.isclose(s[f'{c}_b'], s[f'{c}_a'], rtol=1e-12, atol=0)
+    s = s[same].assign(fluid_class=a['fluid_class'].reindex(s.loc[same, 'draw_index']).to_numpy())
+    print(f'\n== The {len(s)} samples both kept with the same draws ({len(s) / 200:.0f} wells\' worth), '
+          'after against before: d(PBH), d(PWH) in bar, d(WTOT), d(WLIQ) in % (5th / 50th / 95th percentile)')  # fmt: skip
+    for c, m in [*((c, s['fluid_class'] == c) for c in CLASSES), ('all', slice(None))]:
+        t = s[m]
+        if len(t) == 0:
+            continue
+        dw = 100 * (t['WTOT_a'] / t['WTOT_b'] - 1)
+        dl = 100 * (t['WLIQ_a'] / t['WLIQ_b'] - 1)
+        print(f'  {c:15s} {len(t):6d}  d(PBH) {_q(t["PBH_a"] - t["PBH_b"], f=".2f")}  '
+              f'd(PWH) {_q(t["PWH_a"] - t["PWH_b"], f=".2f")}  d(WTOT) {_q(dw, f=".1f")}  d(WLIQ) {_q(dl, f=".1f")}')  # fmt: skip
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -698,6 +798,9 @@ def main():
     rr.add_argument('out')
     rr.add_argument('dataset', nargs='?')
     sub.add_parser('tpr_rust')
+    pp = sub.add_parser('pilot')
+    pp.add_argument('before')
+    pp.add_argument('after')
     a = ap.parse_args()
     if a.cmd == 'grid':
         grid()
@@ -711,6 +814,8 @@ def main():
         report_resolve(a.out, a.dataset)
     elif a.cmd == 'tpr_rust':
         tpr_rust()
+    elif a.cmd == 'pilot':
+        pilot(a.before, a.after)
     else:
         report(a.out, a.dataset)
 
