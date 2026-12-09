@@ -54,7 +54,7 @@ The layout is `src/`-based. Scripts under `scripts/` import both `manywells.*` a
 - **Units.** Method arguments and returns are in bar and Kelvin. `CF_BAR` converts to Pa where SI is needed internally.
 - **CasADi-symbolic friendly.** Physics methods run both on symbols (building the NLP) and on floats. Do not branch in Python on a value that may be symbolic; use the smooth approximations in `ca_functions.py`.
 - **Input validation** lives in the dataclasses' `__post_init__`, not in the solver.
-- **License header.** New source files carry the same CC BY-NC 4.0 copyright header as the existing files. The license applies to code and datasets.
+- **License header.** New source files carry the same copyright header as the existing files. The code is under the PolyForm Noncommercial License 1.0.0 (`LICENSE`), and commercial use needs a license from Solution Seeker; the datasets are under CC BY-NC 4.0.
 
 ## The verifier
 

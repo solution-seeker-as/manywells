@@ -177,12 +177,6 @@ lowest-$p_0$ stable root of several.
 
 - **[after the plan]** **Docs site**: mkdocs-material with mkdocstrings on GitHub
   Pages would render the guides in `docs/` and the docstrings.
-- **[after the plan]** **License**: one of the decisions for v2.0.0
-  (`specs/goals.md`). CC BY-NC 4.0 is unusual for code: Creative Commons
-  recommends against CC licenses for software, mainly because they do not address
-  source and binary distribution or patents. CC BY-NC for the datasets and a
-  noncommercial software license (e.g. PolyForm Noncommercial) for the code would
-  express the same intent with less ambiguity.
 - **[any time]** **Type checking**: fill the gaps in the annotations, so that
   users' type checkers see them (the package has a `py.typed` marker). The
   physics methods take floats or CasADi symbols, so their annotations need a
@@ -276,6 +270,7 @@ Numbers are not reused. Each removed item, and where it was handled:
 | 5 | CI, dependency ranges, `CHANGELOG.md`, the README's Documentation section | 2026-09-22 to 2026-10-02 |
 | 5 | Examples hygiene (the `slip.py` demo, removed), the `py.typed` marker | `a1e8da4` |
 | 5 | Lint and format: ruff 0.17.1, in CI (`lint`) and a pre-commit hook | `6594e7e` to `3a897df` (`docs/testing.md`) |
+| 5 | License: CC BY-NC 4.0 is unusual for code | the PolyForm Noncommercial License 1.0.0 for the code, CC BY-NC 4.0 for the datasets (Bjarne, 2026-12-09; `specs/constitution.md`, Conventions) |
 | 6 | Suspicions confirmed and fixed: `solution_as_df` aliased `Root.x` under pandas 2.2; numeric strings in `CHK` or `PDC` failed late | `a1e8da4` |
 | — | The review of 2026-10-16: its High and Medium items | issues #11 to #22, all fixed; #13 and #16 by PR #29 |
 | — | The review's suspicion that the lower temperature bound cuts off roots | confirmed below a geothermal gradient of about 5 K/km; kept as a known limit (`specs/features/012-root-search.md`) |

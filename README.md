@@ -1,4 +1,4 @@
-[![license](https://img.shields.io/badge/license-CC--BY--NC%204.0-success)]()
+[![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-success)](LICENSE)
 
 # ManyWells: simulation of multiphase flow in oil and gas wells
 
@@ -171,7 +171,16 @@ You can cite it as shown in the bibtex entry below.
 [ManyWells version 1.0.0](https://github.com/solution-seeker-as/manywells/releases/tag/v1.0.0) was used to generate the data in the paper.
 
 ### License
-Manywells © 2024 by [Solution Seeker AS](https://solutionseeker.no) is licensed under
-[Creative Commons Attribution-NonCommercial 4.0 International](https://creativecommons.org/licenses/by-nc/4.0/?ref=chooser-v1).
-The license applies to all the resources contained in this project, including the code and datasets.
-The license can be found in the `LICENSE` file.
+ManyWells © 2024 by [Solution Seeker AS](https://solutionseeker.no).
+
+**Code.** The contents of this repository are licensed under the
+[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/),
+in the `LICENSE` file. It permits use for any noncommercial purpose, such as personal study and research,
+and use by educational institutions, public research organizations, charities and government institutions.
+Commercial use requires a license from Solution Seeker AS: [contact us](https://solutionseeker.no).
+
+Release v1.0.0, and every commit made before the change to this license, remain available under
+[Creative Commons Attribution-NonCommercial 4.0 International](https://creativecommons.org/licenses/by-nc/4.0/)
+(CC BY-NC 4.0): a commit's license is the `LICENSE` file in it.
+
+**Datasets.** The ManyWells datasets on Hugging Face are licensed under CC BY-NC 4.0.

@@ -9,7 +9,7 @@ where = ["src"]
 name = "manywells-verify"
 version = "2.0.0.dev0"
 description = "Verifier for ManyWells solutions against reference roots computed from ManyWells v1.0.0"
-license = "CC-BY-NC-4.0"
+license = "PolyForm-Noncommercial-1.0.0"
 requires-python = ">=3.11"
 # No dependency on manywells or CasADi: the verifier holds no model and stays independent of what it checks.
 dependencies = [
