@@ -1,15 +1,16 @@
 # 023 · The gas–water surface tension
 
-*Feature spec, draft of 2026-12-09, from issue #61. Status: a draft for Bjarne's approval; nothing is implemented. It changes the model spec (a new PVT-MIX-11 and PVT-WAT-4), adds validity rows and may change `develop`'s default and the `v2.0.0` configuration: all need his sign-off (For approval). The measurements re-solve 992 samples of the beta2 `sol-2` dataset with `plans/evidence/water_surface_tension.py` (Measurements).*
+*Feature spec, draft of 2026-12-09, from issue #61. Status: approved by Bjarne on 2026-12-09, as drafted: the in-situ volume blend (PVT-MIX-11) with a constant gas–water tension of 0.055 N/m (PVT-WAT-4), `develop`'s default and `v2.0.0`'s surface tension after a pilot of the generator, and design choices 1 to 6 as proposed (Rulings). Not yet implemented. The measurements re-solve 992 samples of the beta2 `sol-2` dataset with `plans/evidence/water_surface_tension.py` (Measurements).*
 
-## For approval
+## Rulings
 
-Each item gives the proposal first; the sections below give the alternatives and the evidence.
+Bjarne ruled on 2026-12-09, choosing the proposal on each item; the sections below give the alternatives and the evidence.
 
-1. **The rule.** The gas–liquid tension is the gas–oil tension of PVT-MIX-7 and the gas–water tension weighted by the in-situ water fraction of the liquid, $\lambda_w$, the weight PVT-MIX-8 gives the viscosities (PVT-MIX-11). The alternative is the continuous phase's tension, the rule of the one open source in hand (design choice 1).
-2. **The gas–water tension.** A constant, 0.055 N/m (PVT-WAT-4): the median of the measured methane–water tension at the sampled wells' states where water is most of the liquid. The issue's second option, the Hough–Beggs fits, is rejected: at high pressure they fall to a third of the measured tension (design choice 2).
-3. **The option's name:** `surface_tension_model='mixed'`, with the tension a field of the fluid, `sigma_w` (design choices 3 and 4).
-4. **The default and `v2.0.0`.** Proposed: the new rule becomes `develop`'s default and `v2.0.0`'s surface tension before the final datasets are generated, after a pilot of the generator. With it, about 3% of the beta2 `sol-2` samples that flow today have no operating point (2.9%, weighted by the dataset's fluid classes), and 15% of the dry-gas samples: water-producing gas wells load up at higher rates, as they do in the field. The alternative is an option only, with the datasets unchanged (design choice 5).
+1. **The rule.** The gas–liquid tension is the gas–oil tension of PVT-MIX-7 and the gas–water tension weighted by the in-situ water fraction of the liquid, $\lambda_w$, the weight PVT-MIX-8 gives the viscosities (PVT-MIX-11). It is a design choice, consistent with PVT-MIX-6 and PVT-MIX-8, until a source confirms it (Open questions). Not chosen: the continuous phase's tension, the rule of the one open source in hand, whose inversion fraction has no source (design choice 1).
+2. **The gas–water tension.** A constant, 0.055 N/m (PVT-WAT-4): the median of the measured methane–water tension at the sampled wells' states where water is most of the liquid. The issue's second option, the Hough–Beggs fits, is rejected: at high pressure they fall to a third of the measured tension. A $(p, T)$ correlation such as Sutton's (2009) is a later option (design choice 2).
+3. **The option's name:** `surface_tension_model='mixed'`, with the tension a field of the fluid, `sigma_w`, which no sampler draws (design choices 3 and 4). The validity rows of PVT-WAT-4 are as proposed (Delta).
+4. **The default and `v2.0.0`.** The new rule becomes `develop`'s default and `v2.0.0`'s surface tension before the final datasets are generated, after a pilot of the generator (Acceptance 8). With it, about 3% of the beta2 `sol-2` samples that flow today have no operating point (2.9%, weighted by the dataset's fluid classes), and 15% of the dry-gas samples: water-producing gas wells load up at higher rates, as they do in the field. Not chosen: an option only, with the datasets unchanged (design choice 5).
+5. **The finding on light oils' gas–oil tension** goes to `plans/backlog.md`, §1.15, outside this feature (Findings).
 
 ## Motivation
 
@@ -66,7 +67,7 @@ Volume weighting is therefore a convention, a smooth interpolation between the t
 ## Design choices
 
 1. **The rule.** *Proposed:* $\lambda_w$, the in-situ water fraction of PVT-MIX-6, which PVT-MIX-8 uses for the viscosities, so that the density, the viscosity and the tension agree on how much water there is. It is smooth, needs no new parameter, and equals PVT-MIX-7 at $\alpha_{w,l} = 0$. *Alternatives:*
-   - **the continuous phase**, a smooth step from $\sigma_{go}$ to $\sigma_{gw}$ at an inversion fraction $\lambda_\text{inv}$: the open source's rule (Sarica and Zhang 2006), but $\lambda_\text{inv}$ has no source in hand (an inversion correlation would bring a dependence on the viscosity ratio), and a step needs a width. Measured with a stand-in $\lambda_\text{inv} = 0.5$ and a logistic width of 0.02 (`phase`): it keeps the gas–oil tension wherever the oil is continuous, so it loses none of the samples with a water–liquid ratio below 0.5, where the proposal loses 14, and finds 12 more operating points of 992 (it loses 1.6% of the samples, against 2.9%, weighted by class; Measurements). Those 14 are wells near loading in today's model, three of them black oils whose tension rises by only 30% to 43% at the well's median grid point. The rules differ most where $0.3 < \lambda_w < 0.7$, 8% to 27% of the grid points by class. The proposal is preferred for its consistency with PVT-MIX-6 and PVT-MIX-8 and for having no parameter without a source; the continuous phase is the better-founded physics, and the choice is Bjarne's (For approval, item 1);
+   - **the continuous phase**, a smooth step from $\sigma_{go}$ to $\sigma_{gw}$ at an inversion fraction $\lambda_\text{inv}$: the open source's rule (Sarica and Zhang 2006), but $\lambda_\text{inv}$ has no source in hand (an inversion correlation would bring a dependence on the viscosity ratio), and a step needs a width. Measured with a stand-in $\lambda_\text{inv} = 0.5$ and a logistic width of 0.02 (`phase`): it keeps the gas–oil tension wherever the oil is continuous, so it loses none of the samples with a water–liquid ratio below 0.5, where the proposal loses 14, and finds 12 more operating points of 992 (it loses 1.6% of the samples, against 2.9%, weighted by class; Measurements). Those 14 are wells near loading in today's model, three of them black oils whose tension rises by only 30% to 43% at the well's median grid point. The rules differ most where $0.3 < \lambda_w < 0.7$, 8% to 27% of the grid points by class. The proposal is preferred for its consistency with PVT-MIX-6 and PVT-MIX-8 and for having no parameter without a source; the continuous phase is the better-founded physics, and Bjarne chose the proposal (Rulings, item 1);
    - **the water–liquid ratio at standard conditions**, $\alpha_{w,l}$: rejected, as for PVT-MIX-6 and PVT-MIX-8 (issue #8), since it weights the water too much where the oil swells;
    - **a spreading film**, $\min(\sigma_{gw}, \sigma_{go} + \sigma_{ow})$ where the water is continuous: needs an oil–water tension correlation, and the film's thickness decides whether the gas sees it. Out of scope.
 2. **The gas–water tension.** *Proposed:* a constant, $\sigma_{gw} = 0.055$ N/m. At the 48,627 grid points of the measurement where $\lambda_w > 0.5$ (506 wells; 14 to 434 bar and 295 to 420 K, 5th to 95th percentiles), the measured tension interpolated there is 40.8 / 54.2 / 66 mN/m (5th / 50th / 95th percentiles), and the constant is 0.83 to 1.35 times it (5th to 95th): $v_{gc}$ and $v_{\infty b}$ within −4.5% and +7.8% of their values at the measured tension. *Alternatives:*
@@ -105,7 +106,7 @@ The next free number is PVT-MIX-11 (checked as above).
 
 ### `specs/model/validity.md`
 
-Proposed rows, with the v2 sampler's ranges from the measurement (the table's Sampler column is `develop`'s old sampler's; these rows say so):
+The rows, approved with the spec, with the v2 sampler's ranges from the measurement (the table's Sampler column is `develop`'s old sampler's; these rows say so):
 
 | Correlation | IDs | Input | Published range | Sampler | Outside | Rule |
 |---|---|---|---|---|---|---|
@@ -174,7 +175,7 @@ The lost samples are watery: their water–liquid ratio is 0.09 / 0.88 / 1.00 (5
 
 - The issue's "mid-range of option 2's fits" is 0.0475 N/m, not 0.055; the value 0.055 stands on the measured tension instead (design choice 2).
 - The Hough–Beggs fits, as IHS gives them, fall to a third of the measured gas–water tension above 600 bar at 373 to 423 K, inside the pressure range of the data they were fitted to.
-- PVT-MIX-7's gas–oil tension reaches 0.02 mN/m at the 5th percentile of the volatile oils and 0.045 mN/m of the condensates: their $R_{so}$ lies far above the 208 Sm³/Sm³ to which Abdul-Majeed and Abu Al-Soof fitted their live-oil correction (`validity.md`, PVT-OIL-12, whose Sampler column predates the v2 sampler). That is where the proposal changes the tension most, by a factor of several hundred. It is a finding about PVT-MIX-7 for `plans/backlog.md`, outside this feature: a light oil's or a condensate's tension needs a correlation for it, such as a parachor, or a table's `sigma` column.
+- PVT-MIX-7's gas–oil tension reaches 0.02 mN/m at the 5th percentile of the volatile oils and 0.045 mN/m of the condensates: their $R_{so}$ lies far above the 208 Sm³/Sm³ to which Abdul-Majeed and Abu Al-Soof fitted their live-oil correction (`validity.md`, PVT-OIL-12, whose Sampler column predates the v2 sampler). That is where the proposal changes the tension most, by a factor of several hundred. It is a finding about PVT-MIX-7, logged as `plans/backlog.md`, §1.15, outside this feature: a light oil's or a condensate's tension needs a correlation for it, such as a parachor, or a table's `sigma` column.
 
 ## Acceptance
 
@@ -200,9 +201,8 @@ No solver routine or path is added, so principle 7 asks for no timing beyond the
 
 ## Open questions
 
-- **The rule (For approval, item 1).** The proposal is the simpler; the open source supports the continuous phase. Choosing the continuous phase needs an inversion fraction from a source.
-- **A source for volume weighting.** Brill and Mukherjee (1999) is the book the issue names. If Bjarne obtains it, the spec cites its equation; without it, PVT-MIX-11 is labelled a design choice consistent with PVT-MIX-6 and PVT-MIX-8.
-- **The default (For approval, item 4),** and whether the beta datasets' users need a note that the final datasets' gas wells with water load earlier.
+- **A source for volume weighting.** Brill and Mukherjee (1999) is the book the issue names. If Bjarne obtains it, `pvt/mixture.md` cites its equation; until then PVT-MIX-11 is labelled a design choice consistent with PVT-MIX-6 and PVT-MIX-8 (Rulings, item 1).
+- **A note for the beta datasets' users,** that the final datasets' gas wells with water load up earlier than the betas' (Rulings, item 4); to be settled with the pilot.
 
 ## Sources
 

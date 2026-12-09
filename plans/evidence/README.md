@@ -151,7 +151,7 @@ Scripts behind `../../specs/features/022-gas-rate-inflow.md`, run on 2026-11-06 
 
 ## Feature 023: the gas–water surface tension
 
-`water_surface_tension.py` is behind `../../specs/features/023-water-surface-tension.md` (issue #61), a draft for Bjarne's approval. It was run on 2026-12-09 on `develop` at `8bf5203`, with `develop`'s `.venv`, Python 3.14 and the Rust core current with it, on four processes. Its `run`, `data` and `probe` modes read the second beta's `sol-2` dataset, data that ManyWells generated, kept outside the repo with the maintainer's generated data. Its measured tensions are published data, cited in the script. No model code is changed: the core solves each tension through a PVT table's `sigma` column (the script's docstring).
+`water_surface_tension.py` is behind `../../specs/features/023-water-surface-tension.md` (issue #61), approved by Bjarne on 2026-12-09. It was run on 2026-12-09 on `develop` at `8bf5203`, with `develop`'s `.venv`, Python 3.14 and the Rust core current with it, on four processes. Its `run`, `data` and `probe` modes read the second beta's `sol-2` dataset, data that ManyWells generated, kept outside the repo with the maintainer's generated data. Its measured tensions are published data, cited in the script. No model code is changed: the core solves each tension through a PVT table's `sigma` column (the script's docstring).
 
 | Mode | What it shows | Result |
 |---|---|---|

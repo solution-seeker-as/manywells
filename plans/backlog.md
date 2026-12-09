@@ -18,6 +18,20 @@ not in the repo. Its suspicions that it could not confirm are in section 6.
 
 ## 1. Bugs and corrections
 
+### 1.15 The gas–oil surface tension of light oils and condensates
+
+**[needs sign-off]** *From feature 023's measurements, 2026-12-09; logged at Bjarne's ruling of the
+same day (`specs/features/023-water-surface-tension.md`, Findings).* PVT-MIX-7's gas–oil tension
+falls to 0.019 mN/m at the 5th percentile of the grid points of the v2 sampler's volatile oils and
+to 0.045 mN/m of its condensates (beta2 `sol-2`, 200 wells of each class): their $R_{so}$ lies far
+above the 208 Sm³/Sm³ to which Abdul-Majeed and Abu Al-Soof fitted the live-oil correction
+(PVT-OIL-12), and `validity.md`'s Sampler column for PVT-OIL-12 predates the v2 sampler. Whether the
+values are wrong is unchecked: a near-critical fluid's tension does fall below 1 mN/m. The tension
+enters the slip model at the power 1/4, so a tension 100 times too low puts $v_{gc}$ and
+$v_{\infty b}$ 3.2 times too low. A check against a correlation for light oils and condensates (a
+parachor) or a PVT table's `sigma` column would settle it, after the validity row is brought to the
+v2 sampler's range.
+
 ## 2. Robustness and API quality
 
 ### 2.9 The root searches miss roots the other backend finds
