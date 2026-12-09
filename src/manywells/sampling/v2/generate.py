@@ -93,8 +93,8 @@ _SIZING_CHOKES = (1.0, 1 / 4)  # spec: SMP-77
 # The erosional cap: a capped choke lets the well flow at this share of the erosional velocity up to it, found among at
 # most so many chokes, the sized one included
 _EROSIONAL_LOW, _EROSIONAL_STEPS = 0.97, 12  # spec: SMP-77
-# The cap's C of API RP 14E, its own, above the 100 to 150 that size the tubing (SMP-75): the standard's intermittent
-# service
+# API RP 14E's C for the erosional cap: the standard's value for intermittent service, above the 100 to 150 that size
+# the tubing (SMP-75)
 _EROSIONAL_C = 250.0  # spec: SMP-77 (D-165)
 _CAP_FLAGS = ('choke_at_erosional_rate', 'erosional_cap_unmet')  # spec: SMP-77
 # The lift block's flags of a lift design (draws._lift): a well's are those of the design that it uses
@@ -304,7 +304,7 @@ def _erosional_ratio(wellhead, c) -> float:  # spec: SMP-77
 
 def _cap_choke(builder, state, lifted, w_lg_max, log, base) -> None:  # spec: SMP-77
     """
-    Holds a sized choke below the erosional velocity at the cap's own C, _EROSIONAL_C, in the well's tubing (SMP-77,
+    Holds the well below the erosional velocity at C = _EROSIONAL_C by making its sized choke smaller (SMP-77,
     the erosional cap). The well is solved at the sizing state with its sized choke fully open, at the best rate's
     lift-gas rates for a lifted well; where the mixture's velocity at the wellhead passes the erosional velocity at any
     of them (_erosional_ratio), the choke is made smaller, by a search on ln K_c, until the largest ratio lies within
