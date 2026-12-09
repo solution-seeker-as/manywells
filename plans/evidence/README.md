@@ -149,6 +149,18 @@ Scripts behind `../../specs/features/022-gas-rate-inflow.md`, run on 2026-11-06 
 | `gas_inflow_wells.py --report OUT.parquet` | The report again, without solving | |
 | `scripts/verification/compare_backends.py OUT.json --per-configuration 20 --configurations "v1.0.0+forchheimer" "develop+forchheimer" "develop+gas well" --processes 12` | Acceptance 6: the backends on the new comparison groups | 60 of 60 cases pass Step 9's rule; one root missed by the core where the slip law has several void fractions. About 40 s |
 
+## Feature 023: the gas–water surface tension
+
+`water_surface_tension.py` is behind `../../specs/features/023-water-surface-tension.md` (issue #61), a draft for Bjarne's approval. It was run on 2026-12-09 on `develop` at `8bf5203`, with `develop`'s `.venv`, Python 3.14 and the Rust core current with it, on four processes. Its `run`, `data` and `probe` modes read the second beta's `sol-2` dataset, data that ManyWells generated, kept outside the repo with the maintainer's generated data. Its measured tensions are published data, cited in the script. No model code is changed: the core solves each tension through a PVT table's `sigma` column (the script's docstring).
+
+| Mode | What it shows | Result |
+|---|---|---|
+| `points` | The issue's table: the tension by each rule for a 35 °API black oil at 100 bar and 350 K, at three water–liquid ratios; the Hough–Beggs fits and IAPWS's pure water over the v2 sampler's pressures and temperatures | The spec's table; the fits' mid-range over 10 to 400 bar and 300 to 420 K is 0.0475 N/m, not the issue's 0.055 |
+| `run DATASET 200 OUT --processes 4` | 200 wells of each fluid class (the 192 dry-gas wells), one sample each (seed 0), solved again on the Rust core with today's tension, its table twin, the proposal (`blend`), the continuous phase (`phase`) and the proposal with the Hough–Beggs fits (`pt`) | The base equals the stored samples to the bit. 276 s |
+| `report OUT DATASET` | The in-situ water fraction, the tensions and $v_{gc}$ along the wells, by class and by band of the water–liquid ratio; the operating points of each variant, and the changes of PBH, the rate and the wellhead's regime; with DATASET, the shares weighted by its classes | $\lambda_w > 0.5$ at 38.8% of the grid points weighted by class (96% of the dry gas's); the tension ×4.2 and $v_{gc}$ ×1.43 at the median. Operating points 992, 941, 953 and 940: `blend` loses 51, 2.9% weighted by class, 29 of them dry gas; no variant gains any |
+| `data OUT` | The candidates for the gas–water tension against the measured methane–water tension, and at the grid points where water is most of the liquid | 0.055 N/m is 0.83 to 1.35 times the measured tension there (5th to 95th); the Hough–Beggs fits 0.75 to 1.03, and 0.32 at the least |
+| `probe DATASET OUT 10` | The root sets of the first 10 samples that `blend` loses, on both backends | Neither backend finds a root: each was a stable root near a fold, which the water's tension removes. The CasADi backend finds only the unstable root of today's tension in 3 of them. About 7 minutes |
+
 ## Validity ranges
 
 The measurements behind `../../specs/model/validity.md`, run on 2026-10-29 on `develop` at `8874b7f` (Python 3.14), on the Rust core with 8 processes. `validity_ranges.py run` solves wells of `develop`'s sampler (seed 2026) at their nominal operating point and two sampled ones, as `gor_cap_wells.py` does, and records each correlation's inputs at every grid point of each operating point; `summary` compares them with the published ranges in its `RANGES`.
