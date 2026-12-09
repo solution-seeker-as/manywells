@@ -62,6 +62,8 @@ from manywells.solvers.march import MarchFailed, Marcher
 from manywells.units import STD_GRAVITY
 
 D_STAR_LIMIT = 40.0  # Diameter in Laplace lengths above which Taylor bubbles do not survive (Kataoka and Ishii 1987)
+# Above this D*, the factor with exponent 0.9 puts the vertical Taylor velocity (SLIP-5) below the bubble's (SLIP-4)
+D_STAR_SLOWER = (0.35 / 1.53 * D_STAR_LIMIT**0.9) ** (1 / 0.4)
 SIGMA_W = 0.055  # N/m: feature 023's gas-water tension (PVT-WAT-4)
 CLASSES = ('black_oil', 'volatile_oil', 'gas_condensate', 'wet_gas', 'dry_gas')
 
@@ -80,10 +82,18 @@ def hasan_weight(v, v_x):
     return ca.exp(-0.1 * v_x / ca_max_approx(v - v_x, 1e-3 * v_x))
 
 
-def large_pipe_factor(rho_g, rho_l, sigma, D):
-    """Bhagwat and Ghajar's (2014) min(1, (40 / D*)^0.9), D* = D sqrt(g (rho_l - rho_g) / sigma), with SMO-2's min."""
+def large_pipe_factor(rho_g, rho_l, sigma, D, exponent=0.9, floor=False):
+    """
+    Bhagwat and Ghajar's (2014) min(1, (40 / D*)^0.9), D* = D sqrt(g (rho_l - rho_g) / sigma), with SMO-2's min. With
+    exponent 0.5 the Taylor velocity is constant above D* = 40, as their reason for the factor has it. With floor, the
+    factor is at least 1.53 / (0.35 sqrt(D*)), so that the vertical Taylor velocity (SLIP-5) stays at or above the
+    bubble's (SLIP-4); with exponent 0.9 the floor takes over above D_STAR_SLOWER.
+    """
     d_star = D * ca.sqrt(STD_GRAVITY * (rho_l - rho_g) / sigma)
-    return ca_min_approx(ca.constpow(D_STAR_LIMIT / d_star, 0.9), 1.0)
+    f = ca.constpow(D_STAR_LIMIT / d_star, exponent)
+    if floor:
+        f = ca_max_approx(f, 1.53 / (0.35 * ca.sqrt(d_star)))
+    return ca_min_approx(f, 1.0)
 
 
 @dataclass(frozen=True)
@@ -96,6 +106,8 @@ class Blended(SlipModel):
         a22         (A-22): annular flow's C_0 from 1.15 at v_gc to 1.0 far past it
         a2          rule A2 on annular flow's own void fraction, lambda_g / C_0a > 0.7, in place of lambda_g > 0.7
         large_pipe  the Taylor-bubble rise velocity times large_pipe_factor
+        lp_exponent the factor's exponent: Bhagwat and Ghajar's 0.9, or 0.5
+        lp_floor    the factor floored so that the Taylor velocity is not below the bubble's
     (A-20), slug flow's C_0 from bubbly flow's 1.2 to slug flow's 1.2, is the identity in upward flow.
     """
 
@@ -104,6 +116,8 @@ class Blended(SlipModel):
     a22: bool = False
     a2: bool = False
     large_pipe: bool = False
+    lp_exponent: float = 0.9
+    lp_floor: bool = False
 
     def __post_init__(self):
         super().__post_init__()
@@ -147,7 +161,7 @@ class Blended(SlipModel):
         sin_incl = ca.sqrt(1 - cos_incl**2)
         v_inf_T = self.taylor_rise_velocity(rho_g, rho_l, D) * ca.sqrt(cos_incl) * (1 + sin_incl) ** 1.2
         if self.large_pipe:
-            v_inf_T = v_inf_T * large_pipe_factor(rho_g, rho_l, sigma, D)
+            v_inf_T = v_inf_T * large_pipe_factor(rho_g, rho_l, sigma, D, self.lp_exponent, self.lp_floor)
         if self.a13:
             w = hasan_weight(v_gs, (1.2 * v_ls + v_inf_b) * cos_incl / 2.8)
             v_inf_T = v_inf_b * (1 - w) + v_inf_T * w
@@ -164,6 +178,10 @@ VARIANTS = {
     'all blends, A2 on its void fraction (proposed)': Blended(**BLENDS),
     'large-pipe factor': Blended(large_pipe=True),
     'all blends and the large-pipe factor': Blended(**BLENDS, large_pipe=True),
+    'large-pipe factor, exponent 0.5': Blended(large_pipe=True, lp_exponent=0.5),
+    'all blends and the factor, exponent 0.5': Blended(**BLENDS, large_pipe=True, lp_exponent=0.5),
+    'large-pipe factor, floored': Blended(large_pipe=True, lp_floor=True),
+    'all blends and the factor, floored': Blended(**BLENDS, large_pipe=True, lp_floor=True),
 }
 
 
@@ -221,7 +239,9 @@ TPR_WHP = 20.0  # bar
 TPR_RATES = (0.25, 0.5, 1, 1.5, 2, 3, 4, 4.5, 5, 5.25, 5.5, 5.75, 6, 6.25, 6.5, 7, 7.5, 8, 9, 10, 12, 15, 20, 25)
 TPR_FROM = 4.0  # The steepest fall is taken above this rate, past the decline of the gravity-dominated branch
 TPR_VARIANTS = ('develop', 'all blends, A2 on its void fraction (proposed)', 'large-pipe factor',
-                'all blends and the large-pipe factor')  # fmt: skip
+                'all blends and the large-pipe factor', 'large-pipe factor, exponent 0.5',
+                'all blends and the factor, exponent 0.5', 'large-pipe factor, floored',
+                'all blends and the factor, floored')  # fmt: skip
 
 
 def _bhp(marcher, params, whp, lo=None, hi=600.0, tol=0.01):
@@ -379,7 +399,9 @@ def run(dataset, n, out, processes, seed=0):
 # ----------------------------------------------------------------------------------------------------------------
 
 REPORT_VARIANTS = ('develop', 'all blends, A2 on its void fraction (proposed)', 'large-pipe factor',
-                   'all blends and the large-pipe factor')  # fmt: skip
+                   'all blends and the large-pipe factor', 'large-pipe factor, exponent 0.5',
+                   'all blends and the factor, exponent 0.5', 'large-pipe factor, floored',
+                   'all blends and the factor, floored')  # fmt: skip
 
 
 def _closure(model, pts, sigma):
@@ -440,14 +462,22 @@ def report(out, dataset=None):
         d_star = pts['D'].to_numpy() * np.sqrt(STD_GRAVITY * (pts['rho_l'] - pts['rho_g']).to_numpy() / s)
         fac = np.minimum(1, (D_STAR_LIMIT / d_star) ** 0.9)
         print(f'  surface tension: {s_name}')
-        by = pd.DataFrame(dict(c=cls[sc], d=d_star[sc], f=fac[sc], big=d_star[sc] > D_STAR_LIMIT))
+        fac_5 = np.minimum(1, (D_STAR_LIMIT / d_star) ** 0.5)
+        fac_fl = np.minimum(1, np.maximum((D_STAR_LIMIT / d_star) ** 0.9, 1.53 / (0.35 * np.sqrt(d_star))))
+        by = pd.DataFrame(
+            dict(c=cls[sc], d=d_star[sc], f=fac[sc], f5=fac_5[sc], ffl=fac_fl[sc], big=d_star[sc] > D_STAR_LIMIT,
+                 slow=d_star[sc] > D_STAR_SLOWER)
+        )  # fmt: skip
         for c, g in by.groupby('c'):
             print(f'    {c:15s} {len(g):6d} pts  D* {_q(g["d"], f=".0f")}  factor {_q(g["f"], f=".2f")}  '
                   f'D* > 40: {100 * g["big"].mean():.0f}%')  # fmt: skip
         print(f'    {"all":15s} {len(by):6d} pts  D* {_q(by["d"], f=".0f")}  factor {_q(by["f"], f=".2f")}  '
               f'D* > 40: {100 * by["big"].mean():.0f}%')  # fmt: skip
+        print(f'    {"":15s} factor with exponent 0.5 {_q(by["f5"], f=".2f")}, floored {_q(by["ffl"], f=".2f")}; '
+              f'D* > {D_STAR_SLOWER:.0f}: {100 * by["slow"].mean():.0f}%')  # fmt: skip
         if shares is not None:
-            print(f'    weighted by class: D* > 40 at {100 * _weighted(by.groupby("c")["big"].mean(), shares):.1f}%')
+            print(f'    weighted by class: D* > 40 at {100 * _weighted(by.groupby("c")["big"].mean(), shares):.1f}%, '
+                  f'D* > {D_STAR_SLOWER:.0f} at {100 * _weighted(by.groupby("c")["slow"].mean(), shares):.1f}%')  # fmt: skip
 
     base = _gravity_loss(pts, pts['alpha'].to_numpy())
     a_dev, *_ = _closure(VARIANTS['develop'], pts, sig['oil'])
