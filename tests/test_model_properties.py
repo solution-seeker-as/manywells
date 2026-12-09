@@ -401,8 +401,10 @@ def test_a_gas_well_loaded_with_liquid_has_two_roots(solved, backend):
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_lift_gas_unloads_a_gas_well(backend):
     """Lift gas at the bottomhole lightens the loaded column: the loaded well's unstable root moves towards p_r, and at
-    p_r = 40 bar, where the well cannot flow without it, 0.2 kg/s gives it a stable root, so the gas rate rises from
-    zero. Where the stable root's friction dominates, as in the loaded well at 80 bar, more lift gas lowers its rate."""
+    p_r = 40 bar, where the well cannot flow without it, 0.3 kg/s gives it a stable root, so the gas rate rises from
+    zero. Where the stable root's friction dominates, as in the loaded well at 80 bar, more lift gas lowers its rate.
+    With Hasan et al.'s blends (feature 024) annular flow holds more liquid just past its boundary, and 0.2 kg/s, which
+    unloaded the well before, no longer does."""
     make, bc = LOADED
     # Pinned to the gas-oil tension, develop's default before feature 023: with the water's (PVT-MIX-11) every start of
     # the CasADi search at p_r = 40 bar reaches the unstable root, and it misses the stable one that the core finds
@@ -415,5 +417,5 @@ def test_lift_gas_unloads_a_gas_well(backend):
     assert [r.label for r in unstable] == ['unstable', 'unstable'] and unstable[0].p_0 < unstable[1].p_0
     dead = dataclasses.replace(bc, p_r=40.0)
     assert sim.root_set(dead).operating_point is None
-    lifted = sim.root_set(dataclasses.replace(dead, w_lg=0.2)).operating_point
+    lifted = sim.root_set(dataclasses.replace(dead, w_lg=0.3)).operating_point
     assert lifted is not None and lifted.label == 'stable' and lifted.w_g_res > 0.1

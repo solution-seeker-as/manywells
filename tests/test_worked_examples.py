@@ -301,10 +301,10 @@ def gas_examples():
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# The five flow regimes (SLIP-12 to SLIP-16) and the rise velocities (SLIP-4, SLIP-5): Hasan and Kabir's field
-# examples. Their void fractions are not checked: the examples blend the rise velocities within slug and churn flow,
-# (A-13) of Hasan et al. (2010), which SLIP-15 leaves out, and two of the three points lie within a few percent of a
-# transition, where SLIP-13 smooths it (specs/features/019-five-flow-regimes.md).
+# The five flow regimes (SLIP-12 to SLIP-16), the rise velocities (SLIP-4, SLIP-5) and the blends (SLIP-20): Hasan
+# and Kabir's field examples. Their void fractions are not checked: Field Example 3.1 evaluates the weight of (A-13)
+# otherwise than its printed equation (EXAMPLE_ERRORS), and the other two points lie within a few percent of a
+# transition, where SLIP-13 smooths it (specs/features/019-five-flow-regimes.md, 024-slip-blends.md).
 
 
 @dataclass(frozen=True)
@@ -355,6 +355,13 @@ class FlowPoint:
     def rust_c_0(self):
         s = self.state()
         return rust('slip_parameters', *s.values(), slip=SlipModel())[0]
+
+    def drift_velocity_ft_s(self):
+        """The drift velocity of slug and churn flow, SLIP-20's blended v_inf_T, in ft/s"""
+        return num(SlipModel().blended_terms(**self.state())[2]) / FT
+
+    def rust_drift_velocity_ft_s(self):
+        return rust('slip_blends', *self.state().values(), slip=SlipModel())[2] / FT
 
 
 # §3.4, Field Example 3.1: a vertical well at its wellhead, 505 psig. v_sg is 2.784 ft/s in the data, and 2.845 in the
@@ -415,6 +422,17 @@ def slip_examples():
             '0.971',
             lambda: taylor_ft_s(HK_3_1),
             lambda: rust('taylor_rise_velocity', HK_3_1.rho_g, HK_3_1.rho_l, HK_3_1.D) / FT,
+        ),
+        # Eq. 3.28, Hasan et al.'s (A-13), as printed, at the example's v_t of 0.93 ft/s, its rise velocities 0.680 and
+        # 0.971 ft/s and its data's v_sg of 2.784 ft/s, by hand: 0.957. The example prints 0.89 (EXAMPLE_ERRORS).
+        # D* is 39 here, so the large-pipe factor is 1 to SMO-2's offset
+        Example(
+            'SLIP-20',
+            f'{HK}, §3.4, Field Example 3.1, Eq. 3.28 as printed',
+            'v_inf (ft/s)',
+            '0.957',
+            HK_3_1.drift_velocity_ft_s,
+            HK_3_1.rust_drift_velocity_ft_s,
         ),
     ]
     return out
@@ -535,6 +553,9 @@ EXAMPLE_ERRORS = {
     '1.3388), and 0.886 times 1.208 is 1.070',
     f'{HK}, §4.2.4, Field Example 4.1, Eq. 3.12': 'v_sg for annular flow printed 9.595 ft/s; its own expression '
     'gives 9.613',
+    f'{HK}, §3.4, Field Example 3.1, Eq. 3.28': 'v_inf printed 0.89 ft/s and f_g 0.457: the example evaluates the '
+    'weight as exp(-v_t/v_sg), exp(-0.93/2.845); the printed exp(-0.1 v_t/(v_sg - v_t)) gives 0.957 and 0.452 '
+    '(develop SLIP-20: 0.9575 and 0.4521 at v_sg = 2.845 ft/s)',
 }
 
 

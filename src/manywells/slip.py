@@ -13,7 +13,7 @@ import math
 from dataclasses import dataclass
 
 import casadi as ca
-from manywells.ca_functions import ca_softmax
+from manywells.ca_functions import ca_max_approx, ca_min_approx, ca_softmax
 from manywells.units import STD_GRAVITY
 
 
@@ -21,6 +21,7 @@ REGIME_MODELS = ('hasan', 'fitted')
 FITTED_REGIMES = ('annular', 'slug-churn', 'bubbly')  # SLIP-8
 HASAN_REGIMES = ('annular', 'churn', 'dispersed-bubbly', 'slug', 'bubbly')  # SLIP-16
 SQRT_GUARD = 1e-6  # delta of SLIP-12: bounds the derivative of sqrt(lambda_g) at no free gas
+D_STAR_LARGE = 40.0  # Pipe diameter in Laplace lengths above which a Taylor bubble cannot exist (SLIP-22)
 
 
 def classify_flow_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, cos_incl):  # spec: SLIP-6, SLIP-7
@@ -146,32 +147,92 @@ def hasan_rule_quantities(v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, f_ms, la
 
 
 def hasan_probabilities(
-    v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, f_ms, transition_width, lambda_floor
-):  # spec: SLIP-13, SLIP-14
+    v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, f_ms, transition_width, lambda_floor, blends=False
+):  # spec: SLIP-13, SLIP-14, SLIP-21
     """
     Probabilities of the five regimes, [p_annular, p_churn, p_dispersed, p_slug, p_bubbly], from the rules of Hasan,
     Kabir & Sayarpour's (2010) pattern-transition criteria as a soft decision tree. Each rule's soft truth is
     (1 + tanh(z / 2w)) / 2 of its margin z, positive where the rule holds:
 
         A1: v_gs > v_gc (A-19)                      z = v_gs / v_gc - 1
-        A2: alpha > 0.7 with annular parameters     z = lambda_g - 0.7
+        A2: alpha > 0.7 with annular parameters     z = lambda_g - 0.7, or lambda_g / C_0a - 0.7 with blends
         M:  v_m > v_ms (A-17)                       z = v_m / v_ms - 1
         G:  v_gs > 1.08 v_ls (A-18)                 z = lambda_g - 1.08 / 2.08
         S:  v_gs > v_gb (A-14)                      z = alpha_b - alpha_t
 
     and the tree is: annular if A1 and A2; else churn if M and G; else dispersed bubbly if M; else slug if S; else
-    bubbly. Nothing depends on the void fraction but through v_gs and v_ls. Arguments as hasan_rule_quantities, and
-    transition_width is w (dimensionless).
+    bubbly. With blends, A2 tests annular flow's own void fraction with its blended C_0a (SLIP-21). Nothing depends on
+    the void fraction but through v_gs and v_ls. Arguments as hasan_rule_quantities, and transition_width is w
+    (dimensionless).
     """
     lambda_g, alpha_b, alpha_t, v_gc, v_ms = hasan_rule_quantities(
         v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, f_ms, lambda_floor
     )
-    margins = (v_gs / v_gc - 1, lambda_g - 0.7, (v_gs + v_ls) / v_ms - 1, lambda_g - 1.08 / 2.08, alpha_b - alpha_t)
+    z_A2 = lambda_g / annular_profile(v_gs, v_gc) - 0.7 if blends else lambda_g - 0.7
+    margins = (v_gs / v_gc - 1, z_A2, (v_gs + v_ls) / v_ms - 1, lambda_g - 1.08 / 2.08, alpha_b - alpha_t)
     s_A1, s_A2, s_M, s_G, s_S = (0.5 * (1 + ca.tanh(z / (2 * transition_width))) for z in margins)
     a = s_A1 * s_A2
     return ca.vertcat(
         a, (1 - a) * s_M * s_G, (1 - a) * s_M * (1 - s_G), (1 - a) * (1 - s_M) * s_S, (1 - a) * (1 - s_M) * (1 - s_S)
     )
+
+
+def hasan_weight(v, v_x):  # spec: SLIP-19
+    """
+    Hasan, Kabir & Sayarpour's (2010) weight of a regime past its transition at the velocity v_x, exp(-0.1 v_x /
+    (v - v_x)): 0 at v_x and 1 far past it. The paper defines it above v_x only; the smooth max (SMO-1) floors v - v_x
+    at 1e-3 v_x, so that it is close to 0 below v_x, continuous, and 1 where v_x = 0.
+
+    :param v: Velocity (m/s)
+    :param v_x: Velocity of the transition (m/s), non-negative
+    :return: Weight in [0, 1]
+    """
+    return ca.exp(-0.1 * v_x / ca_max_approx(v - v_x, 1e-3 * v_x))
+
+
+def annular_profile(v_gs, v_gc):  # spec: SLIP-20
+    """Annular flow's blended profile parameter C_0a, from 1.15 at v_gc to 1.0 far past it, (A-22)."""
+    E_a = hasan_weight(v_gs, v_gc)
+    return 1.15 * (1 - E_a) + 1.0 * E_a
+
+
+def hasan_blends(v_gs, v_ls, v_gc, v_ms, v_inf_b, v_inf_T, cos_incl):  # spec: SLIP-20
+    """
+    Hasan, Kabir & Sayarpour's (2010) blends within the five regimes: annular flow's C_0 from 1.15 at v_gc to 1.0 far
+    past it (A-22), churn flow's from 1.2 at v_ms to 1.15 (A-21), and the drift velocity of slug and churn flow from
+    the bubble's rise velocity at v_gb (A-14) to the Taylor bubble's (A-13). (A-20) is the identity in upward flow.
+
+    :param v_gs: Superficial gas velocity (m/s)
+    :param v_ls: Superficial liquid velocity (m/s)
+    :param v_gc: Gas velocity for annular flow, (A-19) (m/s)
+    :param v_ms: Mixture velocity of dispersed bubbly flow, (A-17) (m/s)
+    :param v_inf_b: Bubble rise velocity (m/s)
+    :param v_inf_T: Taylor-bubble rise velocity with the deviation factor, and the large-pipe factor if on (m/s)
+    :param cos_incl: Cosine of the angle to the vertical
+    :return: C_0a, C_0c and the blended Taylor-bubble rise velocity (m/s)
+    """
+    v_gb = (1.2 * v_ls + v_inf_b) * cos_incl / 2.8
+    E_c = hasan_weight(v_gs + v_ls, v_ms)
+    E_s = hasan_weight(v_gs, v_gb)
+    return annular_profile(v_gs, v_gc), 1.2 * (1 - E_c) + 1.15 * E_c, v_inf_b * (1 - E_s) + v_inf_T * E_s
+
+
+def large_pipe_factor(rho_g, rho_l, sigma, D):  # spec: SLIP-22
+    """
+    The factor on the Taylor-bubble rise velocity in a pipe wider than about 40 Laplace lengths, where a Taylor bubble
+    cannot exist: Bhagwat and Ghajar's (2014) min(1, (40 / D*)^0.9), Eq. (18), floored at 1.53 / (0.35 sqrt(D*)), the
+    ratio of the bubble's rise velocity (SLIP-4) to the Taylor bubble's (SLIP-5) in a vertical pipe, so that the
+    Taylor bubble does not rise slower than a small bubble. The floor takes over above D* = 101.
+
+    :param rho_g: Gas density (kg/m³)
+    :param rho_l: Liquid density (kg/m³)
+    :param sigma: Gas-liquid surface tension (J/m²)
+    :param D: Inner diameter of pipe (m)
+    :return: Factor in (0, 1]
+    """
+    d_star = D * ca.sqrt(STD_GRAVITY * (rho_l - rho_g) / sigma)  # Diameter in Laplace lengths
+    factor = ca_max_approx(ca.constpow(D_STAR_LARGE / d_star, 0.9), 1.53 / (0.35 * ca.sqrt(d_star)))
+    return ca_min_approx(factor, 1.0)
 
 
 @dataclass(frozen=True)
@@ -189,6 +250,10 @@ class SlipModel:
 
     profile_scale scales C_0 about 1 with either classifier, C_0 -> 1 + profile_scale * (C_0 - 1) (SLIP-18): 1 leaves
     C_0 as it is, and 0 gives C_0 = 1, no slip in the profile. It is a free parameter of a calibration.
+
+    blends takes Hasan et al.'s blends within the five regimes, with rule A2 on annular flow's own void fraction
+    (SLIP-19 to SLIP-21); the fitted classifier ignores it. large_pipe multiplies the Taylor-bubble rise velocity by
+    the large-pipe factor (SLIP-22), with either classifier. Both are develop's default.
     """
 
     regime_model: str = 'hasan'
@@ -208,9 +273,16 @@ class SlipModel:
     # Either classifier: the scale of C_0 - 1 (SLIP-18)
     profile_scale: float = 1.0
 
+    # The five regimes: Hasan et al.'s blends (SLIP-19 to SLIP-21); either classifier: the large-pipe factor (SLIP-22)
+    blends: bool = True
+    large_pipe: bool = True
+
     def __post_init__(self):
         if self.regime_model not in REGIME_MODELS:
             raise ValueError(f'regime_model {self.regime_model!r} is not one of {REGIME_MODELS}')
+        for name in ('blends', 'large_pipe'):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f'{name} must be a bool, got {getattr(self, name)!r}')
         if not self.f_ms > 0:
             raise ValueError('f_ms must be positive')
         if not self.transition_width > 0:
@@ -272,7 +344,41 @@ class SlipModel:
             self.f_ms,
             self.transition_width,
             self.lambda_floor,
+            self.blends,
         )
+
+    def taylor_drift_velocity(self, rho_g, rho_l, sigma, D, cos_incl):
+        """
+        The Taylor-bubble rise velocity (SLIP-5) as the drift velocity takes it: times the deviation factor of the
+        cell's inclination (SLIP-10), and times the large-pipe factor (SLIP-22) with large_pipe.
+
+        :return: Rise velocity (m/s)
+        """
+        # Eq. (A-10) of Hasan et al. (2010), exactly 1 in a vertical cell. cos_incl is in [0, 1] (WellGeometry), and
+        # may be symbolic (a parameter of the march's rows).
+        sin_incl = ca.sqrt(1 - cos_incl**2)
+        deviation_factor = ca.sqrt(cos_incl) * (1 + sin_incl) ** 1.2  # spec: SLIP-10
+        v_inf = self.taylor_rise_velocity(rho_g, rho_l, D) * deviation_factor
+        if self.large_pipe:
+            v_inf = v_inf * large_pipe_factor(rho_g, rho_l, sigma, D)  # spec: SLIP-22
+        return v_inf
+
+    def blended_terms(self, v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl):  # spec: SLIP-20
+        """
+        The five regimes' annular and churn profile parameters and the drift velocity of slug and churn flow: Hasan et
+        al.'s blends with blends (hasan_blends), Table 1's 1.0 and 1.15 and taylor_drift_velocity without.
+
+        :return: C_0a, C_0c, v_inf_T (m/s)
+        """
+        v_inf_T = self.taylor_drift_velocity(rho_g, rho_l, sigma, D, cos_incl)
+        if not self.blends:
+            return 1.0, 1.15, v_inf_T
+        v_gs, v_ls = alpha * v_g, (1 - alpha) * v_l
+        _, _, _, v_gc, v_ms = hasan_rule_quantities(
+            v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, self.f_ms, self.lambda_floor
+        )
+        v_inf_b = self.harmathy_rise_velocity(rho_g, rho_l, sigma)
+        return hasan_blends(v_gs, v_ls, v_gc, v_ms, v_inf_b, v_inf_T, cos_incl)
 
     def identify_parameters(self, v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl):
         """
@@ -291,23 +397,19 @@ class SlipModel:
 
         probs = self.classify(v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl)
 
-        # Rise velocities
-        v_inf_slug = self.taylor_rise_velocity(rho_g, rho_l, D)
+        # Rise velocities: the Taylor bubble's with the deviation and large-pipe factors
         v_inf_bubbly = self.harmathy_rise_velocity(rho_g, rho_l, sigma)
 
-        # Adjust rise velocity by well-deviation factor in Eq. (A-10) of Hasan et al. (2010). It is exactly 1 in a
-        # vertical cell. cos_incl is in [0, 1] (WellGeometry), and may be symbolic (a parameter of the march's rows).
-        sin_incl = ca.sqrt(1 - cos_incl**2)
-        deviation_factor = ca.sqrt(cos_incl) * (1 + sin_incl) ** 1.2  # spec: SLIP-10
-        v_inf_slug *= deviation_factor
-
         if self.regime_model == 'hasan':
-            # Table 1 of Hasan et al. (2010) for upward cocurrent flow, weighted by the five probabilities; bubbly and
-            # dispersed bubbly flow share their values
+            # Table 1 of Hasan et al. (2010) for upward cocurrent flow, or their blends within the regimes, weighted by
+            # the five probabilities; bubbly and dispersed bubbly flow share their values
+            C_0a, C_0c, v_inf_slug = self.blended_terms(v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl)
             p_annular, p_churn, p_dispersed, p_slug, p_bubbly = (probs[k] for k in range(5))
-            C_0 = 1.0 * p_annular + 1.15 * p_churn + 1.2 * (p_dispersed + p_slug + p_bubbly)  # spec: SLIP-15
+            C_0 = C_0a * p_annular + C_0c * p_churn + 1.2 * (p_dispersed + p_slug + p_bubbly)  # spec: SLIP-15, SLIP-20
             v_inf = v_inf_bubbly * (p_bubbly + p_dispersed) + v_inf_slug * (p_slug + p_churn)  # spec: SLIP-15
             return self.scaled_profile(C_0), v_inf
+
+        v_inf_slug = self.taylor_drift_velocity(rho_g, rho_l, sigma, D, cos_incl)
 
         p_annular = probs[0]
         p_slug = probs[1]

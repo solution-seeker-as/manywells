@@ -98,7 +98,7 @@ mod _core {
             friction, f_D=None, roughness=None, correlation=None,
             h, frictional_heating, gravity_term, lift_gas_mixing, joule_thomson,
             regime_model, C_0_annular, C_0_slug, C_0_bubbly, v_inf_annular, f_ms, transition_width, lambda_floor,
-            profile_scale,
+            profile_scale, blends, large_pipe,
             inflow, inflow_coefficient, inflow_b=None,
             choke, K_c, profile,
             injection_point=0
@@ -111,7 +111,7 @@ mod _core {
                friction: &str, f_D: Option<f64>, roughness: Option<f64>, correlation: Option<&str>,
                h: f64, frictional_heating: bool, gravity_term: bool, lift_gas_mixing: bool, joule_thomson: bool,
                regime_model: &str, C_0_annular: f64, C_0_slug: f64, C_0_bubbly: f64, v_inf_annular: f64, f_ms: f64,
-               transition_width: f64, lambda_floor: f64, profile_scale: f64,
+               transition_width: f64, lambda_floor: f64, profile_scale: f64, blends: bool, large_pipe: bool,
                inflow: &str, inflow_coefficient: f64, inflow_b: Option<f64>,
                choke: &str, K_c: f64, profile: &str, injection_point: usize) -> PyResult<Self> {
             let (black_oil, table) = match (oil_model, table) {
@@ -173,7 +173,7 @@ mod _core {
                 friction,
                 thermal: Thermal { h, frictional_heating, gravity_term, lift_gas_mixing, joule_thomson },
                 slip: Slip { regime_model, c_0_annular: C_0_annular, c_0_slug: C_0_slug, c_0_bubbly: C_0_bubbly,
-                             v_inf_annular, f_ms, transition_width, lambda_floor, profile_scale },
+                             v_inf_annular, f_ms, transition_width, lambda_floor, profile_scale, blends, large_pipe },
                 inflow,
                 choke: Choke::new(model, K_c, profile),
                 injection_point,
@@ -328,6 +328,15 @@ mod _core {
             "hasan_probabilities" => {
                 let [v_gs, v_ls, rho_g, rho_l, sigma, d, cos_incl] = take(name, a)?;
                 slip::hasan_probabilities(v_gs, v_ls, rho_g, rho_l, sigma, d, cos_incl, &spec.slip).to_vec()
+            }
+            "hasan_weight" => { let [v, v_x] = take(name, a)?; vec![slip::hasan_weight(v, v_x)] }
+            "slip_blends" => {
+                let [v_g, v_l, alpha, rho_g, rho_l, sigma, d, cos_incl] = take(name, a)?;
+                spec.slip.blended_terms(v_g, v_l, alpha, rho_g, rho_l, sigma, d, cos_incl).to_vec()
+            }
+            "large_pipe_factor" => {
+                let [rho_g, rho_l, sigma, d] = take(name, a)?;
+                vec![slip::large_pipe_factor(rho_g, rho_l, sigma, d)]
             }
             "harmathy_rise_velocity" => {
                 let [rho_g, rho_l, sigma] = take(name, a)?;

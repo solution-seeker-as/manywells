@@ -119,6 +119,8 @@ def core_inputs(wp) -> dict:
         transition_width=slip.transition_width,
         lambda_floor=slip.lambda_floor,
         profile_scale=slip.profile_scale,
+        blends=slip.blends,
+        large_pipe=slip.large_pipe,
         **_inflow(wp.inflow),
         choke='simpson' if type(choke) is SimpsonChokeModel else 'bernoulli',
         K_c=choke.K_c,

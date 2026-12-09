@@ -442,7 +442,7 @@ Reasons 0 and 1 make an attempt `no_operating_point`, reasons 2 to 5 a `solver_f
 ### What changes against v1
 
 - **Datasets.** Two, `manywells-sol-2` and `manywells-nsol-2`, each of 10,000 wells with 200 samples, where v1 had 2,000 wells with 500. There is no closed-loop dataset (`specs/goals.md`).
-- **Model.** The `v2.0.0` configuration in place of v1.0.0's model: deviated wells and drains to the heel, black oil with dissolved gas and PVT tables, real gas, friction from roughness, the energy terms, five flow regimes, the lift gas's injection depth, and Forchheimer's inflow for gas wells.
+- **Model.** The `v2.0.0` configuration in place of v1.0.0's model: deviated wells and drains to the heel, black oil with dissolved gas and PVT tables, real gas, friction from roughness, the energy terms, five flow regimes with Hasan et al.'s blends and a large-pipe factor, the lift gas's injection depth, and Forchheimer's inflow for gas wells.
 - **Wells.** Drawn by the v2 procedure (`specs/sampling.md`, SMP-50 to SMP-117), with every input and label in a `wells` table in place of v1's config files.
 - **Roots.** Every sample is the operating point, the stable root. v1's samples were whichever root the solver reached, some on the unstable trickle root (`corrigendum.md`).
 - **Files.** Parquet in place of zipped CSV: four tables and two logs per dataset, and a train–test split by well.

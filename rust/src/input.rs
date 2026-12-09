@@ -260,13 +260,28 @@ pub mod test_wells {
     /// W1 with develop's model and Joule-Thomson cooling, and the five flow regimes (019)
     pub fn w1_five_regimes(n_cells: usize) -> (WellSpec, OperatingPoint) {
         let (mut spec, op) = w1_joule_thomson(n_cells);
-        spec.slip = Slip::default();
+        spec.slip = Slip::five_regimes();
         (spec, op)
     }
 
     /// W2 L-shaped at its bubble point with Haaland friction, a real gas by DAK, the energy terms and Joule-Thomson
     /// cooling, and the five flow regimes (019)
     pub fn w2_five_regimes(n_cells: usize) -> (WellSpec, OperatingPoint) {
+        let (mut spec, op) = w2_joule_thomson(n_cells);
+        spec.slip = Slip::five_regimes();
+        (spec, op)
+    }
+
+    /// W1 with the five flow regimes, Hasan et al.'s blends and the large-pipe factor, and the surface tension of oil
+    /// and water mixed by in-situ volume (024)
+    pub fn w1_slip_blends(n_cells: usize) -> (WellSpec, OperatingPoint) {
+        let (mut spec, op) = w1_mixed(n_cells);
+        spec.slip = Slip::default();
+        (spec, op)
+    }
+
+    /// W2 L-shaped with the five flow regimes, Hasan et al.'s blends and the large-pipe factor (024)
+    pub fn w2_slip_blends(n_cells: usize) -> (WellSpec, OperatingPoint) {
         let (mut spec, op) = w2_joule_thomson(n_cells);
         spec.slip = Slip::default();
         (spec, op)
@@ -416,6 +431,14 @@ pub mod test_wells {
         (spec, op)
     }
 
+    /// The gas well with Joule-Thomson cooling, water most of the liquid and its tension mixed in, with the five flow
+    /// regimes, Hasan et al.'s blends and the large-pipe factor (024)
+    pub fn gas_well_slip_blends(n_cells: usize) -> (WellSpec, OperatingPoint) {
+        let (mut spec, op) = gas_well_mixed(n_cells);
+        spec.slip = Slip::default();
+        (spec, op)
+    }
+
     /// Every test well
     pub fn all(n_cells: usize) -> Vec<(&'static str, WellSpec, OperatingPoint)> {
         let named = |name, (spec, op)| (name, spec, op);
@@ -434,7 +457,9 @@ pub mod test_wells {
              named("w2_forchheimer", w2_forchheimer(n_cells)),
              named("gas_well_joule_thomson", gas_well_joule_thomson(n_cells)),
              named("gas_well_valve", gas_well_valve(n_cells)), named("w1_mixed", w1_mixed(n_cells)),
-             named("gas_well_mixed", gas_well_mixed(n_cells))]
+             named("gas_well_mixed", gas_well_mixed(n_cells)), named("w1_slip_blends", w1_slip_blends(n_cells)),
+             named("w2_slip_blends", w2_slip_blends(n_cells)),
+             named("gas_well_slip_blends", gas_well_slip_blends(n_cells))]
     }
 }
 

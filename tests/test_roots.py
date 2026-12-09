@@ -13,6 +13,7 @@ The library cannot import the verifier, so it keeps copies of the verifier's sta
 """
 
 import pathlib
+from dataclasses import replace
 import re
 
 import numpy as np
@@ -125,11 +126,13 @@ def test_a_state_with_a_supersonic_cell_is_not_a_root():
     with every row zero whose last cell falls from 70.2 to 9.69 bar, past its sonic point. The search rejects it; the
     other starts give the one root, at 261.24 bar, which is subsonic in every cell and which the Rust core also finds.
     Until PVT-MIX-9 took the gas mass fraction of the flow (2026-10-29), v1.0.0+chen#6 showed it; its start now fails.
+    The slip law is pinned to feature 019's, the five regimes without the blends and the large-pipe factor (024).
     """
     from manywells.simulator import SSDFSimulator
     from .backend_cases import Case
 
     wp, bc = Case('develop', 'dead oil', 6).inputs()
+    wp = replace(wp, slip=replace(wp.slip, blends=False, large_pipe=False))
     sim = SSDFSimulator(wp)
     rs = sim.root_set(bc)
     assert [round(r.p_0, 2) for r in rs.roots] == [261.24]

@@ -53,7 +53,7 @@ Each component file lists its options: alternative equations for the same part o
 
 The `v1.0.0` configuration reproduces ManyWells v1.0.0, which generated the published datasets. It is the regression anchor: the verifier checks candidates in this configuration against reference root sets computed from v1.0.0 (`specs/verification.md`).
 
-The `v2.0.0` configuration is the model that v2's datasets are drawn in: `develop`'s defaults of 2026-10-30, with the five regimes and not the fitted classifier (`slip.md`, Open question), and a PVT table as an alternative to the black oil; since 2026-12-09 its surface tension takes the water (PVT-MIX-11, `specs/features/023-water-surface-tension.md`). The row vectors of `vectors/v2_rows.json` pin it in both backends (Test vectors, below).
+The `v2.0.0` configuration is the model that v2's datasets are drawn in: `develop`'s defaults of 2026-10-30, with the five regimes and not the fitted classifier (`slip.md`, Open question), and a PVT table as an alternative to the black oil; since 2026-12-09 its surface tension takes the water (PVT-MIX-11, `specs/features/023-water-surface-tension.md`), and its five regimes take Hasan et al.'s blends and the large-pipe factor (SLIP-19 to SLIP-22, `specs/features/024-slip-blends.md`). The row vectors of `vectors/v2_rows.json` pin it in both backends (Test vectors, below).
 
 | Part | `v1.0.0` | `v2.0.0` | Other options in `develop` |
 |---|---|---|---|
@@ -64,7 +64,7 @@ The `v2.0.0` configuration is the model that v2's datasets are drawn in: `develo
 | Liquid density | PVT-MIX-1 (constant) | PVT-MIX-6 (black oil or a table, and water) | PVT-MIX-1, with dead oil |
 | Fluid parameters | $\rho_l$, $R_s$, $c_{pg}$, $c_{pl}$, $f_g$ | PVT-MIX-10 ($\rho_o$, $\rho_{g,\text{sc}}$, $\rho_w$, gas–oil and water–liquid ratios), PVT-GAS-6 | |
 | Surface tension | PVT-MIX-5 with PVT-OIL-3 | PVT-MIX-11 (oil and water by in-situ volume, with PVT-WAT-4) with PVT-MIX-7, PVT-OIL-3 and PVT-OIL-12 | PVT-MIX-5; PVT-MIX-7 alone (the gas–oil tension) |
-| Slip | SLIP-1 to SLIP-8 | SLIP-1, SLIP-4, SLIP-5, SLIP-10, SLIP-12 to SLIP-16 (five regimes after Hasan et al., with the constants of 2026-10-30); SLIP-18, a well's parameter, the identity at its default | the fitted classifier, SLIP-1 to SLIP-8 with SLIP-10, SLIP-11; other slip constants |
+| Slip | SLIP-1 to SLIP-8 | SLIP-1, SLIP-4, SLIP-5, SLIP-10, SLIP-12 to SLIP-16 (five regimes after Hasan et al., with the constants of 2026-10-30), with SLIP-19 to SLIP-22 (their blends and the large-pipe factor, since 2026-12-09); SLIP-18, a well's parameter, the identity at its default | the fitted classifier, SLIP-1 to SLIP-8 with SLIP-10, SLIP-11, with or without SLIP-22; the five regimes without the blends or the large-pipe factor (feature 019); other slip constants |
 | Friction | FRIC-1 with FRIC-2 (fixed $f_D$) | FRIC-1, FRIC-3, FRIC-4, FRIC-6 (roughness, Chen), with PVT-MIX-8, PVT-MIX-9 | FRIC-2 (fixed $f_D$); FRIC-5 (Haaland) |
 | Energy | BAL-5 with THM-1, THM-2; THM-3 at the bottom | BAL-13 with THM-1, THM-4, THM-6, THM-7, THM-8 (with PVT-GAS-10); THM-5 at the bottom, THM-9 at a lift-gas valve | each of THM-6, THM-7, THM-8 and the lift gas's mixing off |
 | Momentum | BAL-4, BAL-6 | BAL-11, BAL-6 | |
@@ -153,6 +153,9 @@ Every ID of `develop`'s configuration, of the options Papay, Haaland and the fit
 | SLIP-10 | None: the one example in hand, Hasan and Kabir's (2018) Field Example 4.1, prints a factor its own Eq. 4.33 does not give |
 | SLIP-12 to SLIP-16 | Hasan and Kabir (2018), Field Examples 3.1 and 4.1 and Appendix 7-E, §7-E.2, worked examples: the flow regime, and $C_0$ in slug flow; not their void fractions (`slip.md`, Test vectors) |
 | SLIP-18 | None: ManyWells' own (`specs/features/020-profile-scale.md`) |
+| SLIP-19, SLIP-21 | None: Hasan et al.'s (2010) weight and rule, checked through SLIP-20 and against their model at a point in the crisp limit (`tests/test_slip.py`) |
+| SLIP-20 | Hasan and Kabir (2018), Field Example 3.1: the drift velocity by its Eq. 3.28 as printed, not the example's own value (`slip.md`, Test vectors) |
+| SLIP-22 | None: Bhagwat and Ghajar (2014) give no worked example of their factor; the floor is ManyWells' own (`specs/features/024-slip-blends.md`, design choice 9) |
 | SLIP-2, SLIP-3, SLIP-6 to SLIP-8, SLIP-11 (the fitted classifier, an option) | None: v1.0.0's own fit to SLIP-9; the `v1.0.0` vectors check that `develop` reproduces it |
 | FRIC-1, FRIC-3, FRIC-6 | None: Darcy–Weisbach, the Reynolds number and a blend |
 | FRIC-4 | `fluids`' `Chen_1979`; Chen (1979), Table I, the largest deviation from his form of Colebrook's equation |

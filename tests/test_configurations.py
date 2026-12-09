@@ -156,9 +156,24 @@ def test_v2_rejects_other_options():
         (dict(thermal=dataclasses.replace(wp.thermal, joule_thomson=False)), 'joule_thomson is off'),
         (dict(slip=SlipModel(regime_model='fitted')), "not v2.0.0's five regimes"),
         (dict(slip=dataclasses.replace(wp.slip, C_0_slug=1.2)), "not v2.0.0's five regimes"),
+        (dict(slip=dataclasses.replace(wp.slip, blends=False)), "not v2.0.0's five regimes"),
+        (dict(slip=dataclasses.replace(wp.slip, large_pipe=False)), "not v2.0.0's five regimes"),
     ):
         diff = differences(dataclasses.replace(wp, **change), V2)
         assert len(diff) == 1 and part in diff[0], (change, diff)
+
+
+def test_the_slip_switches_are_off_in_v1_and_on_in_v2_and_develop():
+    """Hasan et al.'s blends and the large-pipe factor (024): v1_well writes both off, whatever the defaults, so
+    that either switch on fails v1.0.0; v2.0.0 and develop take both on."""
+    assert (v1().slip.blends, v1().slip.large_pipe) == (False, False)
+    assert (SlipModel().blends, SlipModel().large_pipe) == (True, True)
+    for change in (dict(blends=True), dict(large_pipe=True)):
+        diff = differences(dataclasses.replace(v1(), slip=dataclasses.replace(v1().slip, **change)), V1)
+        assert len(diff) == 1 and "not v1.0.0's fitted classifier" in diff[0], (change, diff)
+    for change, name in ((dict(blends=False), 'blends'), (dict(large_pipe=False), 'large_pipe')):
+        wp = dataclasses.replace(WellProperties(), slip=dataclasses.replace(WellProperties().slip, **change))
+        assert differences(wp, DEVELOP) == [f'slip: {name} is False, not True']
 
 
 def test_the_gas_inflow_is_in_v2_and_not_in_v1():

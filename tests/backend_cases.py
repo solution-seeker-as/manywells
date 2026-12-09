@@ -17,7 +17,8 @@ against the CasADi backend, which is independent code:
 A configuration is a base well with overlays, each of which switches one option on or off. The sampler draws
 deviated and L-shaped wells, black oil, real gas and friction from roughness (SMP-40 to SMP-44), but not the others,
 so the overlays add them: lift-gas temperature, a valve above the bottomhole, a fixed rate, PI inflow, Forchheimer's
-gas inflow and a gas well, a Bernoulli choke, and the options of develop's model switched off one at a time.
+gas inflow and a gas well, a Bernoulli choke, the slip law's blends and large-pipe factor, and the options of
+develop's model switched off one at a time.
 
 This module is a helper, not a test module: test_backend_comparison.py and the script import it.
 """
@@ -70,6 +71,7 @@ FEATURES = (
     '021',
     '022',
     '023',
+    '024',
 )
 
 
@@ -92,6 +94,8 @@ def features(wp) -> frozenset:
         out.add('019')
     if slip.profile_scale != 1.0:
         out.add('020')
+    if (slip.regime_model == 'hasan' and slip.blends) or slip.large_pipe:
+        out.add('024')
     if fluid.surface_tension_model != 'liquid':
         out.add('003')
     if fluid.surface_tension_model == 'mixed' and fluid.wlr > 0:
@@ -293,7 +297,9 @@ OVERLAYS = {
         ),
         bc,
     ),
-    'five regimes': lambda wp, bc: (replace(wp, slip=SlipModel(regime_model='hasan')), bc),
+    'five regimes': lambda wp, bc: (replace(wp, slip=SlipModel(blends=False, large_pipe=False)), bc),  # 019's
+    'blends': lambda wp, bc: (replace(wp, slip=replace(wp.slip, blends=True)), bc),
+    'large pipe': lambda wp, bc: (replace(wp, slip=replace(wp.slip, large_pipe=True)), bc),
     'profile scale': lambda wp, bc: (replace(wp, slip=replace(wp.slip, profile_scale=0.5)), bc),
     'no profile slip': lambda wp, bc: (replace(wp, slip=replace(wp.slip, profile_scale=0.0)), bc),
     'water': fluid(wlr=0.3),
@@ -329,6 +335,8 @@ OVERLAYS = {
     'no lift-gas mixing': thermal(lift_gas_mixing=False),
     'no joule-thomson': thermal(joule_thomson=False),
     'fitted': lambda wp, bc: (replace(wp, slip=SlipModel(regime_model='fitted')), bc),
+    'no blends': lambda wp, bc: (replace(wp, slip=replace(wp.slip, blends=False)), bc),
+    'no large pipe': lambda wp, bc: (replace(wp, slip=replace(wp.slip, large_pipe=False)), bc),
     'pvt table': pvt_table(),
     'pvt table, one temperature': pvt_table(one_temperature=True),
 }
@@ -394,6 +402,7 @@ V1_OVERLAYS = (
     'valve at 50%',
     'valve at 75%',
     'forchheimer',
+    'large pipe',
 )
 DEVELOP_OVERLAYS = (
     'dead oil',
@@ -426,6 +435,8 @@ DEVELOP_OVERLAYS = (
     'valve at 75%',
     'forchheimer',
     'gas well',
+    'no blends',
+    'no large pipe',
 )
 
 
@@ -476,6 +487,15 @@ def matrix() -> list:
         Configuration('W2', ('black oil', 'water', 'mixed surface tension')),
         Configuration('develop', ('water', 'oil surface tension')),
         Configuration('develop', ('gas well', 'oil surface tension')),
+    ]
+    out += [
+        Configuration('W1', ('five regimes', 'blends')),
+        Configuration('W1', ('deviated', 'five regimes', 'blends', 'large pipe')),
+        Configuration('W2', ('L-shaped', 'five regimes', 'blends', 'large pipe')),
+        Configuration('W1', ('water', 'mixed surface tension', 'five regimes', 'blends', 'large pipe')),
+        Configuration('develop', ('gas well', 'no large pipe')),
+        Configuration('develop', ('deviated', 'no blends')),
+        Configuration('develop', ('fitted', 'no large pipe')),
     ]
     return out
 
@@ -557,6 +577,7 @@ COMPARISON = {
         'five regimes',
         'valve at 50%',
         'forchheimer',
+        'large pipe',
     ),
     DEVELOP: (
         '',
@@ -584,6 +605,8 @@ COMPARISON = {
         'valve at 75%',
         'forchheimer',
         'gas well',
+        'no blends',
+        'no large pipe',
     ),
 }
 

@@ -53,6 +53,8 @@ SLIP = dict(
     transition_width=0.02,
     lambda_floor=0.1,
     profile_scale=1.0,
+    blends=True,
+    large_pipe=True,
 )
 STREAM = dict(rho_w=1025.0, cp_g=2225.0, cp_o=2000.0, cp_w=4184.0, surface_tension_model='mixed', sigma_w=0.055)
 

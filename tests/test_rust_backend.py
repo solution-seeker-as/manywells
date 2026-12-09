@@ -387,8 +387,11 @@ def _gas_well(well, sample):
     bc, fractions = nominal_conditions(draw), draw.fractions
     for _ in range(sample):
         bc, fractions = sample_conditions(draw, rng)
-    # The operating points were found with the fitted classifier, develop's default before feature 019
-    return replace(well_properties(draw, fractions, DEVELOP), slip=SlipModel(regime_model='fitted')), bc
+    # The operating points were found with the fitted classifier, develop's default before feature 019, and without
+    # the large-pipe factor (feature 024)
+    return replace(
+        well_properties(draw, fractions, DEVELOP), slip=SlipModel(regime_model='fitted', large_pipe=False)
+    ), bc
 
 
 @pytest.mark.parametrize('well, sample, p_0', GAS_WELLS)
@@ -446,6 +449,7 @@ def _table_well_with_every_column():
         thermal=ThermalModel(h=23.0),
         inflow=Vogel(w_l_max=1700.0),
         choke=SimpsonChokeModel(K_c=1e-3),
+        slip=SlipModel(blends=False, large_pipe=False),  # the five regimes of feature 019, as found
     )
     return wp, BoundaryConditions(p_r=345.0, p_s=1.5, T_r=447.0, T_s=279.0, u=1.0)
 

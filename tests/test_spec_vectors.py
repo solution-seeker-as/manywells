@@ -33,7 +33,7 @@ import pytest
 
 from manywells.ca_functions import ca_max_approx, ca_min_approx, ca_softmax
 from manywells.choke import BernoulliChokeModel, SimpsonChokeModel
-from manywells.configurations import v1_fluid, v1_well
+from manywells.configurations import V1_SLIP, v1_fluid, v1_well
 from manywells.discretization import PointState, build_system
 from manywells.friction import RoughnessFriction
 from manywells.geometry import WellGeometry
@@ -118,16 +118,16 @@ ADAPTERS = {
     'INF-4': lambda f_g, w_l: v1_fluid(rho_l=850.0, R_s=420.0, cp_g=2225.0, cp_l=2000.0, f_g=f_g).reservoir_gas_rate(
         w_l
     ),
-    'SLIP-2, SLIP-3': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, D, **_: SlipModel(
-        regime_model='fitted'
-    ).identify_parameters(v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl=1.0),
+    'SLIP-2, SLIP-3': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, D, **_: V1_SLIP.identify_parameters(
+        v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl=1.0
+    ),
     'SLIP-4': lambda rho_g, rho_l, sigma, **_: SlipModel.harmathy_rise_velocity(rho_g, rho_l, sigma),
     'SLIP-5': SlipModel.taylor_rise_velocity,
     'SLIP-6, SLIP-7': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, **_: vec(
         classify_flow_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, cos_incl=1.0)
     ),
     'SLIP-8': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, **_: (  # the fitted classifier does not use D
-        SlipModel(regime_model='fitted').flow_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, D=0.1, cos_incl=1.0)
+        V1_SLIP.flow_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, D=0.1, cos_incl=1.0)
     ),
     'PVT-GAS-1': lambda p, T, R_s: gas_density(R_s, p * 1e5, T),
     'PVT-GAS-2': lambda R_s: gas_density(R_s),
@@ -297,6 +297,17 @@ def thermal_term(alpha, rho_g, v_g, rho_l, v_l, F, cos_incl, cp_g, cp_l, **on):
     )
 
 
+FIVE_REGIMES_019 = SlipModel(blends=False, large_pipe=False)  # the five regimes of feature 019
+BLENDED = SlipModel(large_pipe=False)  # the five regimes with the blends alone (feature 024)
+
+
+def _rust_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, slip):
+    """The core's label of the most probable regime of a slip model, in a pipe of diameter D."""
+    geometry = WellGeometry.vertical(length=1000.0, n_cells=10, D=D)
+    k = rust('regime', v_g, v_l, alpha, rho_g, rho_l, sigma, cos_incl, slip=slip, geometry=geometry)
+    return slip.regimes[int(k)]
+
+
 RUST_ADAPTERS = {
     # v1.0.0 tables
     'SMO-1': lambda x, y, eps: rust('max_approx', x, y, eps),
@@ -433,13 +444,13 @@ RUST_ADAPTERS = {
         'regime_probabilities', v_g, v_l, alpha, rho_g, rho_l, sigma, cos_incl
     ),
     'SLIP-12': lambda v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl: rust(
-        'hasan_rule_quantities', v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, slip=SlipModel()
+        'hasan_rule_quantities', v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, slip=FIVE_REGIMES_019
     ),
     'SLIP-13, SLIP-14': lambda v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl: rust(
-        'hasan_probabilities', v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, slip=SlipModel()
+        'hasan_probabilities', v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, slip=FIVE_REGIMES_019
     ),
     'SLIP-15, SLIP-16': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl: (
-        rust('slip_parameters', v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, slip=SlipModel())
+        rust('slip_parameters', v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, slip=FIVE_REGIMES_019)
         + (
             HASAN_REGIMES[
                 int(
@@ -452,7 +463,7 @@ RUST_ADAPTERS = {
                         rho_l,
                         sigma,
                         cos_incl,
-                        slip=SlipModel(),
+                        slip=FIVE_REGIMES_019,
                         geometry=WellGeometry.vertical(length=1000.0, n_cells=10, D=D),
                     )
                 )
@@ -469,7 +480,7 @@ RUST_ADAPTERS = {
         sigma,
         D,
         cos_incl,
-        slip=SlipModel(profile_scale=profile_scale),
+        slip=replace(FIVE_REGIMES_019, profile_scale=profile_scale),
     ),
     'SLIP-18 (fitted)': lambda profile_scale, v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl: rust(
         'slip_parameters',
@@ -481,7 +492,33 @@ RUST_ADAPTERS = {
         sigma,
         D,
         cos_incl,
-        slip=SlipModel(regime_model='fitted', profile_scale=profile_scale),
+        slip=replace(V1_SLIP, profile_scale=profile_scale),
+    ),
+    'SLIP-19': lambda v, v_x: rust('hasan_weight', v, v_x),
+    'SLIP-20, SLIP-21': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl: (
+        rust('slip_blends', v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, slip=BLENDED)
+        + rust(
+            'regime_probabilities',
+            v_g,
+            v_l,
+            alpha,
+            rho_g,
+            rho_l,
+            sigma,
+            cos_incl,
+            slip=BLENDED,
+            geometry=WellGeometry.vertical(length=1000.0, n_cells=10, D=D),
+        )
+        + rust('slip_parameters', v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, slip=BLENDED)
+        + (_rust_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, BLENDED),)
+    ),
+    'SLIP-22': lambda rho_g, rho_l, sigma, D: (
+        rust('large_pipe_factor', rho_g, rho_l, sigma, D),
+        rust('slip_blends', 1.0, 1.0, 0.5, rho_g, rho_l, sigma, D, 1.0, slip=SlipModel(blends=False))[2],
+    ),
+    'SLIP-20, SLIP-22': lambda v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl: (
+        rust('slip_parameters', v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, slip=SlipModel())
+        + (_rust_regime(v_g, v_l, alpha, rho_g, rho_l, sigma, D, cos_incl, SlipModel()),)
     ),
     'FRIC-3': lambda p, T, alpha, v_g, v_l, rho_g, rho_l, D, roughness: rust(
         'friction',
