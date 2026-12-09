@@ -4,7 +4,7 @@ version = "2.0.0-dev.0"
 edition = "2024"
 rust-version = "1.85"
 description = "The Rust core of ManyWells, built as the Python extension manywells._core"
-license = "CC-BY-NC-4.0"
+license = "PolyForm-Noncommercial-1.0.0"
 publish = false
 
 [lib]

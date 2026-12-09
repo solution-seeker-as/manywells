@@ -1,7 +1,7 @@
 """
-Copyright (C) 2024 Solution Seeker AS - All Rights Reserved
-You may use, distribute and modify this code under the
-terms of the CC BY-NC 4.0 International Public License.
+Copyright (C) 2024 Solution Seeker AS
+Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+Commercial use requires a license from Solution Seeker AS.
 
 Black oil PVT model using Vazquez-Beggs correlations (CasADi-compatible, SI units), and the black-oil PVT model of a
 fluid, BlackOil.

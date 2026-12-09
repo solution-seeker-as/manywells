@@ -285,7 +285,7 @@ Decisions for v2.0.0, not needed in this plan:
 
 - Which of the model features in `specs/goals.md` (the four v1 limitations with work on `develop`, and the new flow-regime model) are finished in v2.0, and which wait for v2.x.
 - v2 dataset schema: every root with a stability label (proposed), or the operating point only.
-- Whether the CC BY-NC 4.0 license stays for v2 code (a major version is the natural moment to revisit).
+- Whether the CC BY-NC 4.0 license stays for v2 code (a major version is the natural moment to revisit). Decided 2026-12-09: the code moves to the PolyForm Noncommercial License 1.0.0, and the datasets stay under CC BY-NC 4.0 (`specs/constitution.md`, Conventions).
 
 ## Sequencing
 

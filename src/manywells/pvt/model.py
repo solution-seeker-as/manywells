@@ -1,7 +1,7 @@
 """
-Copyright (C) 2024 Solution Seeker AS - All Rights Reserved
-You may use, distribute and modify this code under the
-terms of the CC BY-NC 4.0 International Public License.
+Copyright (C) 2024 Solution Seeker AS
+Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+Commercial use requires a license from Solution Seeker AS.
 
 The interface of a fluid's hydrocarbon PVT, which FluidModel takes as its component pvt (specs/features/018-pvt-tables.md):
 the oil and the gas at standard conditions, the gas the oil dissolves, the gas law, and the oil's and the gas's

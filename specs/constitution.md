@@ -45,7 +45,7 @@ Work towards a non-goal needs Bjarne's approval before it starts.
 - **Confidential data.** Real-well data is confidential. Some real-well data for validation resides in the private Hugging Face dataset `solution-seeker-as/manywells-validation-data`. Real-well data never enters the public repo, the datasets, PRs, issues, logs or changelogs. Agents never access it. The maintainer (`pyproject.toml`) runs the checks that use it, manually or on a private runner, and decides which of their results, aggregate or qualitative, are made public. Beyond this dataset's name, the repo refers to private material, such as comparisons with field data, only in general terms: no names, paths, links or identifiers. `AGENTS.md`, Data and sources, says how to apply this.
 - **Open real-well data.** Values computed from real-well data that a publisher releases openly are kept out of the repo too (the maintainer's decision, 2026-11-06). The repo states what such an analysis shows in words, and cites the public source; `AGENTS.md`, Data and sources, says how.
 - **Sources.** A spec's evidence is published work, cited by reference with the page, table or figure. Copyrighted documents are never committed.
-- **License.** Code and datasets are under CC BY-NC 4.0, and every new source file carries the copyright header of the existing ones.
+- **License.** The code, and everything else in the repository, is under the PolyForm Noncommercial License 1.0.0, and commercial use needs a license from Solution Seeker AS; the datasets are under CC BY-NC 4.0 (Bjarne's decision, 2026-12-09). Release v1.0.0 and the commits before the change stay under CC BY-NC 4.0. Every new source file carries the copyright header of the existing ones.
 
 ## Where things are decided
 

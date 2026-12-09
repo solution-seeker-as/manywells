@@ -14,7 +14,7 @@ name = "manywells"
 version = "2.0.0.dev0"
 description = "ManyWells: simulation of multiphase flow in vertical oil and gas wells"
 readme = "README.md"
-license = "CC-BY-NC-4.0"
+license = "PolyForm-Noncommercial-1.0.0"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.24",

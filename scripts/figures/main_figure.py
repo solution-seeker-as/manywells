@@ -1,7 +1,7 @@
 """
-Copyright (C) 2024 Solution Seeker AS - All Rights Reserved
-You may use, distribute and modify this code under the
-terms of the CC BY-NC 4.0 International Public License.
+Copyright (C) 2024 Solution Seeker AS
+Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+Commercial use requires a license from Solution Seeker AS.
 
 The project's main figure (README.md): the well model, what the simulator returns and what it is used for, drawn
 from the simulator's own results, in a light and a dark version.

@@ -86,7 +86,7 @@ Nothing else drops a well or a sample: v1's filters (SMP-28) do not apply, and a
 
 **Was the "raw" data saved in addition to the preprocessed data?** Yes, as two logs in a companion folder next to the dataset (SMP-108). `drawn_wells` holds every drawn well, accepted or not, with its inputs, labels, outcome, best rate, life scan and counts of attempts; `redraws` every attempt without an operating point and every attempt of a dropped well, with its inputs, outcome, reason and root counts. With `samples` they hold every draw of the accepted wells, so the shift that the redraws cause can be measured input by input. The search counts and times of the attempts stay with the run.
 
-**Is the software that was used available?** Yes: ManyWells at the commit in `metadata.json` (`code.commit`), under CC BY-NC 4.0, and NeqSim 3.4.0, an open-source library, for the tables. A dataset to publish is written only from a working tree without changes, so that its commit reproduces it (SMP-110).
+**Is the software that was used available?** Yes: ManyWells at the commit in `metadata.json` (`code.commit`), under that commit's license (`README.md`, License), and NeqSim 3.4.0, an open-source library, for the tables. A dataset to publish is written only from a working tree without changes, so that its commit reproduces it (SMP-110).
 
 ## 5. Uses
 
@@ -120,7 +120,7 @@ Nothing else drops a well or a sample: v1's filters (SMP-28) do not apply, and a
 
 **When will it be distributed?** After the maintainer has validated and checked it (`plans/sampler-redesign-plan.md`, Step R11). [maintainer: the release date]
 
-**Under what license?** CC BY-NC 4.0, as the code and the v1 datasets (`README.md`, License). [maintainer: how to cite the v2 datasets]
+**Under what license?** CC BY-NC 4.0, as the v1 datasets (`README.md`, License). The code is under the PolyForm Noncommercial License 1.0.0. [maintainer: how to cite the v2 datasets]
 
 **Have any third parties imposed restrictions?** None known. The published example fluids' compositions are cited with their sources (SMP-114).
 
