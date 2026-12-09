@@ -68,7 +68,7 @@ $$\sigma = \lambda_w\sigma_{gw} + (1 - \lambda_w)\thinspace\sigma_{go}, \qquad \
 
 with $\sigma_{go}$ the gas–oil tension of PVT-MIX-7 at $(p, T)$, $\sigma_{gw}$ the gas–water tension of PVT-WAT-4, and $\lambda_w$ the in-situ water fraction of the liquid of PVT-MIX-6, with $B_w = 1$, the weight PVT-MIX-8 gives the viscosities. At $\alpha_{w,l} = 0$ it is PVT-MIX-7 exactly; with dead oil $\lambda_w = \alpha_{w,l}$. Used by the slip model (SLIP-4, SLIP-6, SLIP-12). Used by `develop`'s default and `v2.0.0`.
 
-A design choice, consistent with PVT-MIX-6 and PVT-MIX-8, and not a derived law: no source in hand weights the tension by volume. The one open source in hand takes the continuous phase's tension where the gas touches only that phase (Sarica and Zhang 2006, p. 27); its inversion fraction has no source. Decided by Bjarne, 2026-12-09 (`specs/features/023-water-surface-tension.md`, which gives the alternatives and their measured effect).
+Brill and Mukherjee's rule for oil and water without slip between them (1999, §3.3.3, Eq. 3.17), whose in-situ oil and water fractions (Eq. 3.9) are $1 - \lambda_w$ and $\lambda_w$; they mix the density (PVT-MIX-6) and the viscosity (PVT-MIX-8) by the same fractions. A convention, stated there without derivation, not a derived law. The alternative takes the continuous phase's tension where the gas touches only that phase (Sarica and Zhang 2006, p. 27); its inversion fraction has no source. Decided by Bjarne, 2026-12-09 (`specs/features/023-water-surface-tension.md`, which gives the alternatives and their measured effect).
 
 ### PVT-MIX-8 · Liquid viscosity
 
@@ -123,6 +123,7 @@ PVT-MIX-9 has none. Its $x_g$ is $0/0$ at a point through which nothing flows, $
 - Hasan and Kabir (2018), *Fluid flow and heat transfer in wellbores*, 2nd ed., Society of Petroleum Engineers, §3.4, Field Example 3.1, a worked example of PVT-MIX-9.
 - `fluids` 1.3.1 (Caleb Bell, MIT licence), for the independent checks of `plans/evidence/independent_checks.py`.
 - Sarica, C. and Zhang, H.-Q. (2006), *Development of Next Generation Multiphase Pipe Flow Prediction Tools*, semi-annual technical report, December 2005 to May 2006, U.S. DOE award DE-FC26-03NT15403, OSTI 890704, p. 27, for the continuous phase's tension, the alternative to PVT-MIX-11.
+- Brill, J. P. and Mukherjee, H. (1999), *Multiphase flow in wells*, SPE Monograph 17, §3.3.3, p. 21, Eqs. 3.9, 3.16 and 3.17, for PVT-MIX-11.
 - Feature specs `specs/features/003-surface-tension.md`, `005-fluid-model.md` and `023-water-surface-tension.md`.
 
 ## Test vectors
