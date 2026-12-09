@@ -1,6 +1,6 @@
 # 023 · The gas–water surface tension
 
-*Feature spec, draft of 2026-12-09, from issue #61. Status: approved by Bjarne on 2026-12-09, as drafted: the in-situ volume blend (PVT-MIX-11) with a constant gas–water tension of 0.055 N/m (PVT-WAT-4), `develop`'s default and `v2.0.0`'s surface tension after a pilot of the generator, and design choices 1 to 6 as proposed (Rulings). Implemented on the branch `feature/023-water-surface-tension`, with the one difference from the plan given under Code, for Bjarne's sign-off; the pilot of the generator is still to run. The measurements re-solve 992 samples of the beta2 `sol-2` dataset with `plans/evidence/water_surface_tension.py` (Measurements).*
+*Feature spec, draft of 2026-12-09, from issue #61. Status: approved by Bjarne on 2026-12-09, as drafted: the in-situ volume blend (PVT-MIX-11) with a constant gas–water tension of 0.055 N/m (PVT-WAT-4), `develop`'s default and `v2.0.0`'s surface tension after a pilot of the generator, and design choices 1 to 6 as proposed (Rulings). Implemented on the branch `feature/023-water-surface-tension`, with the one difference from the plan given under Code, and signed off by Bjarne on 2026-12-09 (Sign-off). The pilot of the generator runs from `develop` after the new slip model is implemented. The measurements re-solve 992 samples of the beta2 `sol-2` dataset with `plans/evidence/water_surface_tension.py` (Measurements).*
 
 ## Rulings
 
@@ -207,6 +207,15 @@ Two slow tests of `tests/test_model_properties.py` failed on the CasADi backend 
 9. **The suites and lint:** the full test suite, `uv run ruff check`, `uv run ruff format --check`.
 
 No solver routine or path is added, so principle 7 asks for no timing beyond the median solve time above.
+
+## Sign-off (Bjarne, 2026-12-09)
+
+On the implemented feature:
+
+- **The default and `v2.0.0`.** `'mixed'` becomes `develop`'s default and `v2.0.0`'s surface tension when the branch is merged, with `vectors/v2_rows.json` regenerated; the second beta's datasets re-solve to their stored values with `'oil'` (Code, As implemented). The pilot of the generator (Acceptance, item 8) runs from `develop` after the new slip model is implemented, not from this branch before the merge. Signed off.
+- **The spec text.** PVT-WAT-4's rows and note 13 in `specs/model/validity.md`; PVT-MIX-11's citation of Brill and Mukherjee (1999, Eq. 3.17), and the corrected reason for rejecting the Hough–Beggs fits (design choice 2); the Rust core's gas–water tension in `SurfaceTensionModel::Mixed { sigma_w }` rather than in `FluidInputs` (Code, As implemented). Signed off.
+- **The two CasADi property tests** that pin `'oil'` (Measurements, The implementation, measured): the missed stable root of the loaded gas well with lift gas, logged in `plans/backlog.md` §2.9, and Ipopt's root in the valve well. The pins stay. Signed off.
+- **Acceptance, item 7**, as measured: the 992 samples re-solved with `'mixed'` on the Rust core, and the backends compared on 180 wells of the comparison set rather than on the 992 samples. Signed off.
 
 ## Out of scope
 
