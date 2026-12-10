@@ -9,7 +9,9 @@
   - It is about 24 bar across 300 m of vertical tubing full of a liquid of 800 kg/m³.
   - In the twin study's wells it is 1.6 to 26 bar for a gauge 300 m above the bottom (median 12 bar): least in L-shaped wells, whose last few hundred metres are nearly horizontal (Measurements, 1).
 - **Today such a well's `PBH` must be left out**, or corrected by hand by a head that depends on the holdup the model itself computes. The guide suggested raising `PBH_SD` instead, which hides a bias of tens of bar as noise.
-- **Read as $p_0$, the gauge biases every parameter** (Measurements, 2).
+- **Read as $p_0$, the gauge biases the fit** (Measurements, 2).
+  - In 9 of 25 twin wells the fit ends no closer to the truth than the medians, and 12 of 27 fits flag a parameter.
+  - The residuals do not always reveal it.
 
 ## Delta to `specs/calibration.md`
 
@@ -59,6 +61,7 @@ The model, its configurations, the dataset feature `PBH` (SMP-30) and both backe
   - on a fake root, at grid points and between them (`test_pressure_at_interpolates_the_profile_in_measured_depth`, `test_predicted_pbh_at_the_gauge`);
   - on solved roots, at a grid point and midway between two, with `evaluate` predicting the synthetic rows exactly (`test_gauge_pressure_is_the_profiles`).
 - **The issue's recovery test.** With the gauge 300 m above the bottom of wells 1, 3 and 4 of seed 1: identification within $10^{-3}$, and getting close in full instrumentation (`test_recovery_with_the_gauge_above_the_bottom`). Each fit takes 6 to 13 s.
+- **The twin study.** Check 4's criteria hold in every instrumentation, with the gauge 300 m above the bottom of each well (Measurements, 2).
 - **Validation.**
   - The data refuse a malformed `gauge_md` or `PBH_MD`.
   - `Objective`, `evaluate` and `simulate_rows` refuse a gauge below the tubing.
@@ -83,7 +86,45 @@ The twin study's 30 wells (seed 2026, `develop`'s model) at their nominal condit
 
 ### 2. The twin study (`scripts/calibration/twins.py --gauge-above 300`)
 
-*Running; results to follow.*
+The setup:
+- `--wells 30 --parts recovery,gauge --gauge-above 300`: seed 2026, 20 cells, 20 rows, $z^\ast$ drawn from the priors, each well's gauge 300 m above the bottom of its tubing.
+- Run on 12 cores, in about 70 minutes; 14 s per fit at the median.
+- 27 wells remain:
+  - wells 1 and 11 have no operating point at their nominal conditions;
+  - well 3's drawn truth has its productivity 2.44 prior standard deviations below the median, and flows at none of its rows, with the gauge or without it.
+
+**The gauge's depth given (CAL-14).** Errors are in prior standard deviations:
+
+| Instrumentation | Fits | Converged | Median error (`K_c`, `w_l_max`, `roughness`, `h`) | Largest error | Held-out RMS (median) |
+|---|---|---|---|---|---|
+| `full` | 27 | 100% | 0.01, 0.01, 0.05, 0.02 | 0.04, 0.04, 0.28, 0.20 | 1.03 |
+| `no_downhole` | 27 | 100% | 0.01, 0.02, 0.10, 0.02 | 0.04, 0.32, 0.56, 0.15 | 1.55 |
+| `periodic_tests` | 27 | 100% | 0.02, 0.01, 0.07, 0.02 | 0.06, 0.06, 0.34, 0.14 | 1.02 |
+| `pressures_only` | 27 | 100% | 0.03, 0.01, 0.13, 0.03 | 0.12, 0.05, 0.52, 0.23 | 1.04 |
+| `random_missing` | 27 | 100% | 0.02, 0.00, 0.04, 0.03 | 0.03, 0.06, 0.18, 0.14 | 1.05 |
+
+- **Check 4's criteria hold in every fit of every instrumentation.**
+  - Every fit converges.
+  - Every fit whose $z^\ast$ is more than 0.5 from the medians, 25 wells, ends closer to it than they are. (Well 6's `pressures_only` fit does not, but its $z^\ast$ lies only 0.24 from them.)
+  - `K_c`, `w_l_max` and `h` are each within 0.5.
+  - Every RMS of scaled residuals is below 2, PBH's at most 1.36.
+- **`no_downhole` is today's only choice for such a well**, without PBH, and is worse.
+  - Its largest errors in `w_l_max` and `roughness` are 0.32 and 0.56, against 0.04 and 0.28 with the gauge.
+  - Its held-out RMS is 1.55 against 1.03.
+- **Every fit started off the medians**, at the cheapest of CAL-9's starts. Wells 0 and 2 without the gauge do too, so this comes from the start rule, not from the gauge.
+
+**The gauge read as $p_0$** (the part `gauge`): the same full-instrumentation rows, the calibration told nothing of the gauge, as today.
+
+| Fits | Converged | Closer than the medians | `K_c`, `w_l_max`, `h` within 0.5 | Every RMS below 2 | A parameter flagged | Median signed bias (`K_c`, `w_l_max`, `h`) | Largest bias | Held-out RMS (median, largest) |
+|---|---|---|---|---|---|---|---|---|
+| 27 | 100% | 16 of 25 | 16 | 6 | 12 | −0.01, −0.41, −0.13 | +1.15, −2.27, −1.74 | 16.0, 36.7 |
+
+- **The fit absorbs the gauge's head into the parameters**, the productivity most. A lower `PBH` at the same rate reads as a larger drawdown, so `w_l_max` falls.
+- **In 21 of the 27 fits some RMS is above 2**, PBH's up to 25. Their largest error in `K_c`, `w_l_max` and `h` is up to 2.27.
+- **In the other 6 every RMS stays below 2.** These are five L-shaped wells and one deviated well, whose last 300 m hold little head (Measurements, 1).
+  - Their errors stay within 0.41.
+  - Their pressures still err at new rows: held-out RMS 2.0 to 8.0.
+- **So the residuals do not always reveal a misplaced gauge**, and where they do, the parameters are already biased.
 
 ## Out of scope
 
