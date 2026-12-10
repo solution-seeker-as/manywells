@@ -1748,3 +1748,29 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Needs sign-off:** no, ruled.
 - **Used by:** `specs/sampling.md`, SMP-75 and SMP-77; `sampling/v2/generate.py`; `docs/datasets.md`.
 - **Ruling:** Bjarne, 2026-12-09, on the points that needed sign-off, each as recommended: $C$ = 250. SMP-75's Basis is aligned with SMP-77's, and both class RP 14E's rule as a design choice after operating practice, within the procedure's four kinds of basis (`specs/sampling.md`, v2: scope and conventions, Basis), as SMP-106's Basis does; SMP-75's sizing is added to the design choices (v2: guesses and design choices), and its Basis cites Madani Sani et al. (2019). D-155's rule is ruled with it. No pilot for D-165 on its own: Bjarne runs a new pilot after a few more changes.
+
+### D-166 · The third full generation takes the final names
+
+- **Step:** the setup of the third full generation, 2026-12-10, at Bjarne's ask. Follows D-149 and D-153.
+- **Choice made:** `datasets.v2._RELEASE` is None: the datasets that this code generates are `manywells-sol-2` and `manywells-nsol-2`, with `release` null, the seeds 2026 and 2027 and the second beta's schema. The run is a candidate: Bjarne checks it after its generation, and the datasets he approves are published as generated, with no further full generation. A run that he does not approve is set aside, unpublished, under another folder name, and the next run takes the plain names again. The code's release, v2.0.0, follows the approval, at a commit whose model and sampler are the run's; the datasets record the run's code, `2.0.0.dev0` with its full commit (`datasets.v2.code_record`), as v1.0.0's tag followed the data that it generated.
+- **Alternatives:**
+  - *`beta3`, relabelled after the approval.* The label lies only in the folders' names and in `metadata.json` (`dataset`, `release` and the logs' `companion_of`), not in the tables; but a run records its label and refuses to resume or be assembled under another (SMP-110), so a relabel is either a hand edit of the records, which their commit would not reproduce, or an override in the assembly, which is new code.
+  - *`beta3`, and a final run after it*: another full generation of about a day, which Bjarne does not want.
+  - *v2.0.0 released before the run*: v2.0.0 needs the datasets (`specs/goals.md`, Release), their datasheets are filled from the final run (D-149), and a fix that the review finds would be v2.0.1 in any case.
+- **Basis:** a design choice: the commit that the records name generates the datasets as they are, names included, and an approval costs no further run.
+- **Implemented** (2026-12-10, branch `beta3-setup`): `datasets/v2.py` (`_RELEASE`), SMP-50; `docs/datasets.md`, the datasheets, the CHANGELOG, `scripts/data_generation/v2/generate_dataset.py`'s docstring, `tests/test_datasets_v2.py`, `tests/test_sampling_v2_run.py`.
+- **Needs sign-off:** yes, SMP-50's text; the choice is Bjarne's.
+- **Used by:** `specs/sampling.md`, SMP-50; `datasets/v2.py`.
+- **Ruling:** Bjarne, 2026-12-10: the third full generation will most likely be the final v2 datasets, which he checks and approves after their generation, with no further full generation; the label is final now. The release after the approval was recommended to him with it. A measurement of the Brent refinements that the Rust core's search drops without counting them (a review of `develop`, 2026-12-01) was recommended before the run and skipped at his ruling. The run waits for his go-ahead.
+
+### D-167 · No local path in a published traceback
+
+- **Step:** the setup of the third full generation, 2026-12-10. A review of `develop` (2026-12-01) found that `run._strip_home` writes only the home directory as `~`: the second beta's well logs hold 41 tracebacks (12 and 26 `table_failed`, 3 `crash`) that name the checkout's folders under `~`.
+- **Choice made:** a traceback in the well log's `error` names each file by its path from the project's root (`src/manywells/...`, `scripts/...`) or from its library's folder (`site-packages/...`, `lib/python3.x/...`), or by its name where it lies in none of them; the home directory left anywhere else is written as `~`. `run._publishable` does this when a crash is logged, and again in the assembly, which also takes the tracebacks that the table fluids' build keeps in its manifests (`table_failed`); a traceback written so stays as it is.
+- **Alternatives:** the home directory as `~` alone, as before; error categories without tracebacks, which drop the frames that locate a failure; tracebacks kept only in the run's folder.
+- **Basis:** a design choice, for SMP-110's rule that no local path is published.
+- **Measured:** on the 1,193 error texts at hand, from the second beta's and the 2026-12-09 pilot's well logs and from the reused tables' manifests and GOR axes, no local path is left, every message is unchanged, and a second pass changes nothing. Only the tracebacks' frames held paths.
+- **Implemented** (2026-12-10, branch `beta3-setup`): `sampling/v2/run.py` (`_source_path`, `_publishable`), `sampling/v2/assemble.py`; SMP-110; `docs/datasets.md`; `tests/test_sampling_v2_run.py`.
+- **Needs sign-off:** yes, SMP-110's text.
+- **Used by:** `specs/sampling.md`, SMP-110; `sampling/v2/run.py`, `sampling/v2/assemble.py`.
+- **Ruling:** Bjarne, 2026-12-10: fixed before the final run, as recommended.

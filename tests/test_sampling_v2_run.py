@@ -277,6 +277,38 @@ def test_a_panic_outside_a_solve_is_a_crash(monkeypatch):
     assert (res['info']['scan'], res['log'], res['samples']) == ([], [], [])
 
 
+def test_a_traceback_is_published_without_local_paths():
+    """Each frame names its file from the project's root or its library's folder, and the home directory left
+    elsewhere is ~ (SMP-110); a traceback written so stays as it is."""
+    home = pathlib.Path.home()
+    tb = '\n'.join(
+        [
+            'Traceback (most recent call last):',
+            f'  File "{home}/work/a checkout/.worktrees/run/src/manywells/sampling/v2/table_build.py", line 9, in f',
+            '  File "~/work/checkout/.venv/lib/python3.14/site-packages/numpy/linalg/_linalg.py", line 3, in g',
+            '  File "~/.local/share/uv/python/cpython-3.14.6/lib/python3.14/concurrent/futures/process.py", line 2',
+            '  File "/srv/build/src/manywells/pvt/gas.py", line 1, in h',
+            '  File "/opt/checkout/scripts/data_generation/v2/generate_dataset.py", line 5, in main',
+            '  File "<frozen runpy>", line 88, in _run_code',
+            '  File "/data/elsewhere/stand_in.py", line 4, in i',
+            f'ValueError: p/Z falls at 6 of 56 pressures under {home}',
+        ]
+    )
+    out = runner._publishable(tb)
+    assert out.splitlines() == [
+        'Traceback (most recent call last):',
+        '  File "src/manywells/sampling/v2/table_build.py", line 9, in f',
+        '  File "site-packages/numpy/linalg/_linalg.py", line 3, in g',
+        '  File "lib/python3.14/concurrent/futures/process.py", line 2',
+        '  File "src/manywells/pvt/gas.py", line 1, in h',
+        '  File "scripts/data_generation/v2/generate_dataset.py", line 5, in main',
+        '  File "<frozen runpy>", line 88, in _run_code',
+        '  File "stand_in.py", line 4, in i',
+        'ValueError: p/Z falls at 6 of 56 pressures under ~',
+    ]
+    assert runner._publishable(out) == out and runner._publishable(None) is None
+
+
 def test_the_pool_runs_every_task_and_is_renewed(monkeypatch):
     # More tasks than the processes take before their renewal, where ProcessPoolExecutor's own renewal hung
     pools = []
@@ -357,12 +389,12 @@ def test_another_runs_settings_stop_the_run(monkeypatch, tmp_path):
             runner.run(kind, 5, tmp_path, seed, processes=1, chunk_size=chunk_size, log=lambda line: None)
     settings = runner._run_settings('sol', SEED, None, 10)
     assert (settings['dataset'], settings['configuration'], settings['n_cells'], settings['backend']) == (
-        'manywells-sol-2-beta2',
+        'manywells-sol-2',
         'v2.0.0',
         100,
         'rust',
     )
-    assert settings['release'] == 'beta2' and settings['environment'] == v2._environment_record()
+    assert settings['release'] is None and settings['environment'] == v2._environment_record()
     assert settings['limits'] == dict(slot=100, redraws=3000, solver_failures=10, dead_dates=None)
     assert settings['start_hurdle'] == generate._START_HURDLE and settings['floor'] == generate._FLOOR
     assert settings['strata'] == ['tail', 'platform', 'subsea', 'onshore']
@@ -499,9 +531,8 @@ def test_a_wells_row(results, kind):
         assert math.isnan(asm._well_row(natural, kind)['injection_md'])
     crash = asm._well_row(results[kind][CRASHED], kind)
     assert (crash['outcome'], crash['n_attempts']) == ('crash', 0) and 'ValueError' in crash['error']
-    assert str(pathlib.Path.home()) not in crash['error']  # No local path
-    if pathlib.Path(runner.__file__).resolve().is_relative_to(pathlib.Path.home()):
-        assert 'File "~/' in crash['error']
+    assert str(pathlib.Path.home()) not in crash['error'] and '~/' not in crash['error']  # No local path
+    assert 'File "src/manywells/sampling/v2/run.py"' in crash['error']
     with pytest.raises(ValueError, match='accepted wells'):
         asm._assemble(results[kind], kind, SEED, 100)
 
@@ -567,12 +598,12 @@ def test_a_dataset_written_from_a_run(monkeypatch, tmp_path):
     state = runner.run('sol', 3, tmp_path / 'run', SEED, processes=1, chunk_size=5, log=lambda x: None)
     assert state['complete']
     meta = asm.write_dataset(tmp_path / 'run', tmp_path / 'out', 3, allow_dirty=True)
-    name = 'manywells-sol-2-beta2'  # The datasets that this code generates are the beta's (SMP-50)
+    name = 'manywells-sol-2'  # The datasets that this code generates are the final ones (SMP-50)
     data = read_dataset(tmp_path / 'out' / name)
     logs = read_dataset(tmp_path / 'out' / f'{name}-logs')
     assert set(data) == {'wells', 'samples', 'geometry', 'pvt', 'metadata'} and data['metadata'] == meta
     assert set(logs) == {'drawn_wells', 'redraws', 'metadata'} and logs['metadata']['companion_of'] == name
-    assert (meta['dataset'], meta['release']) == (name, 'beta2') and meta['environment'] == v2._environment_record()
+    assert (meta['dataset'], meta['release']) == (name, None) and meta['environment'] == v2._environment_record()
     assert (meta['seed'], meta['n_wells'], meta['configuration'], meta['backend']) == (SEED, 3, 'v2.0.0', 'rust')
     assert meta['quotas'] == dict(tail=1, platform=1, subsea=1, onshore=0)
     assert meta['limits'] == dict(slot=100, redraws=3000, solver_failures=10, dead_dates=None)

@@ -2,7 +2,7 @@
 
 *Draft 2026-10-30. Owner: Bjarne Grimstad. Status: R1 to R8 done; the rework and R9's integration done; the second checkpoint ruled on 2026-11-09 and 2026-11-10; R10 done on 2026-11-10 and merged on 2026-11-11; R11's pilot done on 2026-11-11 and handed over for review.*
 
-## Where we are (2026-11-14)
+## Where we are (2026-12-10)
 
 - **Done before this plan:** the model-lock plan (`plans/model-lock-plan.md`). `v2.0.0` is named and pinned, the correlations' validity ranges are recorded, the correlations are checked against independent sources, and both backends pass the `v1.0.0` configuration's regression checks.
 - **R1 done:** the interview was held on 2026-10-30, and Bjarne confirmed the Goals below the same day, with the changes they make to `specs/goals.md` and `specs/constitution.md` (Where the goals change the specs).
@@ -76,6 +76,8 @@
   - Next: Bjarne's review of the second beta; D-155's review of the erosional cap; the datasheets from the final run (D-149).
 - **The erosional cap's own $C$, 2026-12-09** (branch `erosional-cap-c250`; D-165, ruled 2026-12-09 with D-155): D-155's review taken up for the final run, at Bjarne's ask. The cap holds the sized choke below the erosional velocity at $C$ = 250, RP 14E's value for intermittent service, in place of the well's own $C$ of 100 to 150, which still sizes the tubing. On the second beta's logs it holds 14.0% of the `nsol-2` wells and 8.5% of the `sol-2` wells, for 40.7% and 31.0%; on 1,000 `nsol-2` wells whose slots were solved again with the new chokes, the rows whose PDC/PWH is above 0.99 go from 7.3% to 9.8%, and WTOT's 99.5th percentile from 70 to 115 kg/s. Its pilot is not run: Bjarne runs a new pilot after a few more changes.
   - Next: Bjarne's review; the pilot (`erosional_cap.py compare` and `velocity`); the final generation.
+- **Features 023 and 024, 2026-12-09 to 10** (PRs #64, #65): the gas–water surface tension and Hasan et al.'s slip blends with the large-pipe factor, both in `v2.0.0`. The generator's pilot of 400 `sol-2` and 300 `nsol-2` wells with both, D-164 and D-165 holds D-162's thresholds (`specs/features/024-slip-blends.md`, Measurements); its code is `develop`'s at `083b937`.
+- **The final full generation, 2026-12-10** (branch `beta3-setup`; D-166, D-167): at Bjarne's ask the third full generation takes the final names, `manywells-sol-2` and `manywells-nsol-2`, as a candidate that he approves after its generation, with no further full generation; the well logs' tracebacks publish no local path. The run is set up from the second beta's tables, which the unchanged draws make the same, and starts at his go-ahead; v2.0.0 follows his approval.
 
 This plan replaces v1's sampling procedure for the v2 datasets (`specs/goals.md`, limitation 5: unrealistic sampled wells). It ends with:
 
