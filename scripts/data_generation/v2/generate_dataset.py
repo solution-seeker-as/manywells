@@ -18,8 +18,8 @@ the run's processes cap themselves at --memory-cap:
     (... nsol --n 100 --seed 2027 --processes 6 --out data/pilot-nsol-2 --allow-dirty)
 
 OUT holds tables/ (the table fluids' build), run/ (the run's chunks and settings), and the dataset's folder, named
-with the code's release label (manywells-<kind>-2-beta3/ for the third beta, SMP-50), with its companion folder of
-logs, <dataset>-logs/. Every step resumes: a stopped run of the script carries on where it stopped. The table wells are
+with the code's release label (manywells-<kind>-2/ for the final datasets, with -betaN for a beta, SMP-50), with its
+companion folder of logs, <dataset>-logs/. Every step resumes: a stopped run of the script carries on where it stopped. The table wells are
 drawn for a first guess of the draw indices the run needs (--draws, by default 1.8 n rounded up to the chunks: the
 subsea wells' quota fills last, at about 1.8 n in nsol-2 and 2.1 n in sol-2 by the first beta's wells); where the run
 needs more, the tables are extended to the draw indices that it asks for, and the run carries on.

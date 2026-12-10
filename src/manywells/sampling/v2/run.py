@@ -62,6 +62,7 @@ import json
 import math
 import multiprocessing
 import pickle
+import re
 import resource
 import time
 import traceback
@@ -114,7 +115,7 @@ def _run_well(kind: str, seed: int, k: int, tables=None) -> dict:  # spec: SMP-1
     except BaseException as e:  # noqa: BLE001 - a crash is logged as the well's outcome, and the run carries on
         if not (isinstance(e, Exception) or generate._is_panic(e)):
             raise  # An interrupt or an exit stops the run
-        info = generate._info(k, outcome='crash', error=_strip_home(traceback.format_exc())[-2000:])
+        info = generate._info(k, outcome='crash', error=_publishable(traceback.format_exc())[-2000:])
         if kind == 'nsol':
             info.update(generate._nsol_info())
         res = dict(well=None, stations=None, table=None, nsol=None, info=info, samples=[], log=[])
@@ -122,9 +123,27 @@ def _run_well(kind: str, seed: int, k: int, tables=None) -> dict:  # spec: SMP-1
     return res
 
 
-def _strip_home(text):
-    """text, a traceback say, with the home directory's path written as ~, so that no local path is published."""
-    return text if text is None else text.replace(str(Path.home()), '~')
+_FRAME = re.compile(r'File "([^"]+)"')  # A traceback's frame, which names its file
+_LIBRARY = re.compile(r'/(lib/python3\.\d+/.*)$')  # A file of the interpreter's own library
+
+
+def _source_path(path: str) -> str:
+    """A file's path from the project's root (src/manywells/..., scripts/...) or from its library's folder
+    (site-packages/..., lib/python3.x/...), or its name where it lies in none of them."""
+    rooted = '/' + path  # So that a path already written from its root keeps it
+    for anchor in ('/src/manywells/', '/site-packages/', '/scripts/'):
+        if (i := rooted.rfind(anchor)) >= 0:
+            return rooted[i + 1 :]
+    library = _LIBRARY.search(rooted)
+    return library.group(1) if library else Path(path).name
+
+
+def _publishable(text):  # spec: SMP-110
+    """text, a traceback say, with no local path, so that it can be published: each frame names its file by
+    _source_path, and the home directory's path anywhere else is written as ~."""
+    if text is None:
+        return None
+    return _FRAME.sub(lambda m: f'File "{_source_path(m.group(1))}"', text).replace(str(Path.home()), '~')
 
 
 def _dump(obj, path, *more):
