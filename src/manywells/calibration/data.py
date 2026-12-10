@@ -6,8 +6,8 @@ Commercial use requires a license from Solution Seeker AS.
 Created 02 October 2026
 Bjarne Grimstad, bjarne.grimstad@solutionseeker.no
 
-The data of a calibration (specs/calibration.md, CAL-1 to CAL-4): one well's steady periods, one row each, with the
-roles of their columns, the observations they hold and the noise of each.
+The data of a calibration (specs/calibration.md, CAL-1 to CAL-4 and CAL-14): one well's steady periods, one row each,
+with the roles of their columns, the observations they hold, the noise of each and where the downhole gauge sits.
 """
 
 from dataclasses import dataclass, field
@@ -27,6 +27,17 @@ PHASE_RATES = ('QOIL', 'QGAS', 'QWAT')
 OBSERVATIONS = PRESSURES_AND_TEMPERATURES + ('WRES',)
 RATE_SOURCES = ('test', 'mpfm')
 SD_COLUMNS = {'PBH': 'PBH_SD', 'PWH': 'PWH_SD', 'TWH': 'TWH_SD', 'WRES': 'RATE_SD'}
+GAUGE_COLUMN = 'PBH_MD'  # spec: CAL-14. The measured depth of a row's PBH gauge (m from the wellhead)
+
+
+def gauge_depth(md) -> float:  # spec: CAL-14
+    """A gauge's measured depth md (m from the wellhead) as a float; ValueError unless it is a real number, finite
+    and non-negative (not a bool, a string or NaN)."""
+    if isinstance(md, bool) or not isinstance(md, (int, float, np.integer, np.floating)) or not 0 <= md < np.inf:
+        raise ValueError(
+            f'gauge_md must be a measured depth in m from the wellhead, or None for the bottom of the tubing, got {md!r}'
+        )
+    return float(md)
 
 
 @dataclass(frozen=True)
@@ -66,6 +77,14 @@ class CalibrationData:
         RATE_SOURCE                 'test' or 'mpfm', the source of the row's rates ('test' if absent)
         PBH_SD, PWH_SD, TWH_SD      absolute standard deviations that override noise's
         RATE_SD                     relative standard deviation of the rate that overrides noise's
+    Gauge (CAL-14):
+        PBH_MD                      the measured depth of the row's PBH gauge (m from the wellhead), overriding
+                                    gauge_md; gauge_md where NaN
+
+    gauge_md is the measured depth of the well's downhole gauge (m from the wellhead), for every row without a PBH_MD
+    of its own. PBH is then predicted at that depth, interpolated from the solved pressure profile, rather than at
+    the bottom of the modelled tubing: None, the default, keeps the bottom, p_0. The well's measured depth bounds it,
+    which calibrate and evaluate check.
 
     Other columns, such as a time stamp, are kept and appear in the result's residual table. So does an index other
     than the default 0, 1, ..., as a column named after it ('index' if it has no name).
@@ -73,6 +92,7 @@ class CalibrationData:
 
     rows: pd.DataFrame
     noise: Noise = field(default_factory=Noise)
+    gauge_md: float = None
 
     def __post_init__(self):
         df = pd.DataFrame(self.rows)
@@ -80,6 +100,8 @@ class CalibrationData:
         object.__setattr__(self, 'rows', df)
         if not isinstance(self.noise, Noise):
             raise ValueError(f'noise must be a Noise, got {type(self.noise).__name__}')
+        if self.gauge_md is not None:  # spec: CAL-14
+            object.__setattr__(self, 'gauge_md', gauge_depth(self.gauge_md))
         if len(df) == 0:
             raise ValueError('the calibration data has no rows')
         for col in REQUIRED_INPUTS:
@@ -129,6 +151,13 @@ class CalibrationData:
         for col in SD_COLUMNS.values():
             if col in df and not (df[col].dropna() > 0).all():
                 raise ValueError(f'{col} must be positive')
+        if GAUGE_COLUMN in df:  # spec: CAL-14
+            values = pd.to_numeric(df[GAUGE_COLUMN], errors='coerce')
+            if (values.isna() & df[GAUGE_COLUMN].notna()).any():
+                raise ValueError(f'{GAUGE_COLUMN} has non-numeric values')
+            if not ((values.dropna() >= 0) & np.isfinite(values.dropna())).all():
+                raise ValueError(f'{GAUGE_COLUMN} must be a measured depth: finite and non-negative')
+            df[GAUGE_COLUMN] = values
 
     def __len__(self):
         return len(self.rows)
@@ -157,6 +186,16 @@ class CalibrationData:
             rho = np.array([[f.rho_o, f.rho_g, f.rho_w] for f in fluids])
             y[:, 3] = (q * rho).sum(axis=1)
         return y
+
+    def gauge_depths(self) -> np.ndarray:  # spec: CAL-14
+        """The measured depth of each row's PBH gauge (m from the wellhead): its PBH_MD, else gauge_md; NaN where
+        PBH is at the bottom of the tubing, p_0."""
+        df = self.rows
+        md = np.full(len(df), np.nan if self.gauge_md is None else self.gauge_md)
+        if GAUGE_COLUMN in df:
+            own = df[GAUGE_COLUMN].to_numpy(dtype=float)
+            md = np.where(np.isnan(own), md, own)
+        return md
 
     def noise_sd(self) -> np.ndarray:  # spec: CAL-4
         """The standard deviation of each observation, an (n, 4) array in the order OBSERVATIONS."""

@@ -1,6 +1,6 @@
 # Calibration
 
-*Step C1 of `plans/calibration-plan.md`. Owner: Bjarne Grimstad. Status: decided, 2026-10-02. The scope decisions (the four parameters, a joint full-well forward model, measurement noise only, a MAP point estimate) are Bjarne's, and he signed off the rest, the priors, the noise defaults, the start search and the tolerances of the checks included, on the same day. Implemented in `manywells.calibration` (feature spec `specs/features/017-calibration.md`). Any change to this file needs his sign-off.*
+*Step C1 of `plans/calibration-plan.md`. Owner: Bjarne Grimstad. Status: decided, 2026-10-02. The scope decisions (the four parameters, a joint full-well forward model, measurement noise only, a MAP point estimate) are Bjarne's, and he signed off the rest, the priors, the noise defaults, the start search and the tolerances of the checks included, on the same day. Implemented in `manywells.calibration` (feature spec `specs/features/017-calibration.md`). Any change to this file needs his sign-off. CAL-14, a downhole gauge above the bottom of the tubing, and check 5 are a draft of 2026-12-10 from issue #58, implemented and awaiting his sign-off (`specs/features/025-pbh-gauge-depth.md`).*
 
 How ManyWells calibrates a well to its production data: rates from well tests or multiphase flow meters (MPFMs), and pressures and temperatures from whatever sensors the well has, with missing values. This is not physics, so it lives outside `specs/model/`, like `specs/sampling.md`; it changes no equation of the model, and the `v1.0.0` configuration is untouched.
 
@@ -28,7 +28,7 @@ Row $k$ is solved at the well's boundary conditions with the row's inputs, and w
 
 ### CAL-2 · Observations
 
-A row's observations, each of which may be missing (NaN): `PBH`, `PWH` (bar) and `TWH` (K), and the phase rates `QOIL`, `QGAS`, `QWAT` (Sm³/h) together. A row has at least one. `TBH` is not an observation: no free parameter affects it (THM-3, THM-5); a measured `TBH` can set `T_r`.
+A row's observations, each of which may be missing (NaN): `PBH`, `PWH` (bar) and `TWH` (K), and the phase rates `QOIL`, `QGAS`, `QWAT` (Sm³/h) together. A row has at least one. `PBH` is a downhole gauge's, at the bottom of the modelled tubing unless CAL-14 places it higher. `TBH` is not an observation: no free parameter affects it (THM-3, THM-5); a measured `TBH` can set `T_r`.
 
 ### CAL-3 · Rate observation
 
@@ -97,7 +97,17 @@ with permeability $k$ (m²), net pay $h_\text{net}$ (m), the liquid's viscosity 
 
 ### CAL-8 · Predicted observations
 
-At $\theta$, row $k$ is solved for its operating point (SOL-4 to SOL-6, `simulate`), on its own well: $\theta$ applied, with the row's fluid (CAL-1). The predicted observations come from the root with the definitions of the dataset features (SMP-30, `datasets.rows.root_features`): `PBH` $= p_0$, `PWH` and `TWH` the last point's $p$ and $T$, and the rate WLIQ + WGAS $= w_\text{res} + w_{g,\text{res}}$, the reservoir's liquid and gas without the lift gas.
+At $\theta$, row $k$ is solved for its operating point (SOL-4 to SOL-6, `simulate`), on its own well: $\theta$ applied, with the row's fluid (CAL-1). The predicted observations come from the root with the definitions of the dataset features (SMP-30, `datasets.rows.root_features`): `PBH` $= p_0$, or the pressure at the gauge where CAL-14 places one, `PWH` and `TWH` the last point's $p$ and $T$, and the rate WLIQ + WGAS $= w_\text{res} + w_{g,\text{res}}$, the reservoir's liquid and gas without the lift gas.
+
+### CAL-14 · Gauge position
+
+A downhole gauge often sits some way above the bottom of the modelled tubing, where the inflow enters (the heel of an L-shaped well), and then reads less than $p_0$ by the head and the friction between the two: about 24 bar across 300 m of vertical tubing full of a liquid of 800 kg/m³. Its measured depth $s_g$ (m from the wellhead, as the geometry's, GEO-3) is given for the well, `CalibrationData.gauge_md`, or for a row, in the column `PBH_MD`, which overrides the well's where it is not NaN. A row with one predicts `PBH` as its root's pressure at $s_g$, linear in measured depth between the two grid points around it:
+
+$$\eta_\text{PBH} = p_{i+1} + \frac{s_g - s_{i+1}}{s_i - s_{i+1}}\left(p_i - p_{i+1}\right), \qquad s_{i+1} \le s_g \le s_i,$$
+
+where $s_i$ is the measured depth of grid point $i$, counted from the bottomhole, $i = 0$, at $s_0 = L$. At a grid point it is that point's pressure, and at $s_g = L$ it is $p_0$. A row without one predicts $p_0$: the default, `gauge_md=None`, changes no result. The data refuse a depth that is not a finite, non-negative number of metres, and `calibrate`, `evaluate` and `synthetic_data` refuse a gauge below the bottom of the well's tubing, $s_g > L$, where the model has no pressure, before any solve. `PBH` keeps the noise of CAL-4 wherever the gauge sits.
+
+On the grid of the checks, 20 cells, the pressure interpolated at a gauge 100 to 500 m above the bottom lies as far from a 320-cell grid's as $p_0$ does, a median of 0.19 bar in the twin study's wells, so the interpolation adds nothing to the grid's own error; the nearest grid point's pressure would lie a median of 0.9 to 1.7 bar from it (feature spec 025, Measurements).
 
 ### CAL-9 · No operating point
 
@@ -132,7 +142,7 @@ The result holds the estimate $\hat\theta$, the calibrated `WellProperties`, the
 
 ### CAL-13 · Synthetic data
 
-For a well and known parameters $\theta^\ast$: operating points around the well's boundary conditions, spread evenly over the choke position (0.2 to 1 by default), uniformly within ±10% of $p_s$ and over a lift-gas range if given; each solved for its operating point (an operating point without one is left out); noise at the $\sigma$ of CAL-4, Gaussian on PBH, PWH and TWH, and one log-normal factor per row on the three phase rates together, so the fractions stay the well's; then the observations of an instrumentation:
+For a well and known parameters $\theta^\ast$: operating points around the well's boundary conditions, spread evenly over the choke position (0.2 to 1 by default), uniformly within ±10% of $p_s$ and over a lift-gas range if given; each solved for its operating point (an operating point without one is left out); noise at the $\sigma$ of CAL-4, Gaussian on PBH, PWH and TWH, and one log-normal factor per row on the three phase rates together, so the fractions stay the well's; then the observations of an instrumentation. Given a gauge's measured depth (CAL-14), PBH is the pressure there, and the data carry the depth.
 
 | Instrumentation | Observations |
 |---|---|
@@ -154,6 +164,8 @@ The calibration is checked on wells simulated with known parameters (`tests/test
 
 4. **Twin study** (`scripts/calibration/twins.py`): the same checks on 30 sampled wells, with $z^\ast$ drawn from the priors and 20 rows per well. In every instrumentation, at least 95% of the fits converge, end closer to $z^\ast$ than the medians where $z^\ast$ is more than 0.5 from them, have `K_c`, `w_l_max` and `h` within 0.5 of $z^\ast$, and have every RMS of scaled residuals below 2. The study also measures how the error falls with rows and noise and what a wrong model does to $\hat\theta$, and compares the backends; its results are in the feature spec.
 
+5. **A gauge above the bottom** (CAL-14): with the gauge 300 m of measured depth above the bottom of the tubing, check 1 holds, and check 2 in full instrumentation, on the same wells; and a gauge's synthetic `PBH` is the solved profile's pressure at its depth, to $10^{-12}$ relative.
+
 ## Coverage
 
 | ID | Paper | Code | Checked by |
@@ -171,3 +183,4 @@ The calibration is checked on wells simulated with known parameters (`tests/test
 | CAL-11 | — | `calibration/fit.py` | property: tests/test_calibration_recovery.py (identification, getting close, determinism) |
 | CAL-12 | — | `calibration/fit.py` `CalibrationResult`, `evaluate` | property: tests/test_calibration_recovery.py (result and diagnostics) |
 | CAL-13 | — | `calibration/synthetic.py` | property: tests/test_calibration.py (instrumentations, seeded noise) |
+| CAL-14 | — | `calibration/data.py` `gauge_depth`, `gauge_depths`; `objective.py` `pressure_at`, `check_gauge_depths`, `predicted`; `synthetic.py` `simulate_rows` | property: tests/test_calibration.py (validation, interpolation, refusal below the tubing); property: tests/test_calibration_recovery.py (the profile's pressure, recovery with the gauge above the bottom) |

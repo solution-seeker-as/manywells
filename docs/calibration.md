@@ -104,6 +104,7 @@ One table per well, one row per steady period: a `pandas.DataFrame` that `Calibr
 | `RATE_SOURCE` | noise | `test` (the default) or `mpfm`: the source of the row's rates | – |
 | `PBH_SD`, `PWH_SD`, `TWH_SD` | noise | the row's own standard deviation of a pressure or temperature | bar, K |
 | `RATE_SD` | noise | the row's own relative standard deviation of the rate | – |
+| `PBH_MD` | gauge | measured depth of the row's downhole gauge, from the wellhead (`gauge_md`'s if absent or NaN) | m |
 
 Rules:
 - **Inputs** may not be missing.
@@ -111,6 +112,17 @@ Rules:
   tests have no rates.
 - **At least one observation per row**, and every row is a flowing period: average a steady period, and leave out
   transients, start-ups and shut-ins.
+- **A downhole gauge above the bottom of the tubing.** The model's tubing starts where the inflow enters, at the
+  heel of an L-shaped well, but a gauge often sits higher up, and then reads less than the pressure there by the head
+  between the two: about 24 bar across 300 m of vertical tubing full of a liquid of 800 kg/m³.
+  - Give the gauge's measured depth from the wellhead, as in the well's survey:
+    `CalibrationData(df, gauge_md=2650.0)`. `PBH` is then predicted at that depth, interpolated from the solved
+    pressure profile, in `calibrate` and `evaluate` alike.
+  - Where it differs by row, for a gauge replaced at another depth, give a column `PBH_MD`; a NaN there takes
+    `gauge_md`.
+  - Without either, `PBH` is the pressure at the bottom of the tubing, $p_0$.
+  - The interpolation is linear between grid points, and on 20 cells adds nothing to the grid's own error (about
+    0.2 bar against a fine grid); a gauge below the bottom of the modelled tubing is refused.
 - **The three phase rates are one observation.** The fit compares the reservoir's total mass rate, because the split
   between the phases is an input (`gor`, `wlr`). Give the row the ratios of the same test, so that they agree with
   its rates.
@@ -149,6 +161,8 @@ What `CalibrationData` rejects, each with a `ValueError` that says why:
 - a missing or non-numeric input;
 - `CHK` outside (0, 1], or negative pressures, temperatures or rates;
 - some but not all of the three phase rates;
+- a `gauge_md` or `PBH_MD` that is not a finite, non-negative number of metres (and `calibrate` and `evaluate`
+  refuse a gauge below the bottom of the well's tubing);
 - a row without observations;
 - an unknown `RATE_SOURCE`.
 
@@ -168,8 +182,9 @@ Change them for a well with `CalibrationData(df, noise=Noise(TWH=3.0))`, or for 
 columns. The calibration has no term for the model's own error, so these values also weight the observations against
 each other: a smaller one makes the fit follow that sensor more closely.
 - **A sensor you trust less.** Give it a larger value, for example a wellhead temperature sensor with a known bias.
-- **A downhole gauge some way above the inflow.** It reads less than the model's `PBH`, which is at the bottom of
-  the modelled tubing. Correct the reading by the hydrostatic head between the two, or raise `PBH_SD`.
+- **A downhole gauge some way above the inflow.** Give its depth (`gauge_md`, section 2) rather than raising
+  `PBH_SD`: the head between the gauge and the bottom of the tubing is tens of bar, far beyond any noise. If its
+  depth is unknown, leave `PBH` out.
 
 ## 3. Choose the free parameters and their priors
 
@@ -397,6 +412,7 @@ for name in truth:
 Its other arguments:
 - `noise=` sets the noise;
 - `noisy=False` leaves it out;
+- `gauge_md=` puts the downhole gauge at that measured depth, and the data carry it;
 - `u=`, `w_lg=` and `p_s_spread=` choose the operating points.
 
 A parameter that this check does not recover will not be recovered from real data either.
@@ -428,7 +444,7 @@ A parameter that this check does not recover will not be recovered from real dat
 
 | Name | What it is |
 |---|---|
-| `CalibrationData(rows, noise=Noise())` | one well's rows (section 2), validated on construction |
+| `CalibrationData(rows, noise=Noise(), gauge_md=None)` | one well's rows (section 2), validated on construction, with the downhole gauge's measured depth |
 | `Noise(PBH=0.3, PWH=0.3, TWH=1.0, rate_test=0.025, rate_mpfm=0.10)` | the default noise per observation |
 | `calibrate(wp, data, bc, free, priors=None, A_c=None, backend='rust', workers=None)` | the fit; returns a `CalibrationResult` |
 | `evaluate(wp, data, bc, backend='rust', workers=None)` | the residual table of a well on rows |
@@ -440,5 +456,5 @@ A parameter that this check does not recover will not be recovered from real dat
 | `apply(wp, values)` | a copy of `wp` with parameter values set |
 | `darcy_productivity_index(k, h_net, mu, B, r_e, r_w, skin, rho_sc)`; `MILLIDARCY`, `CENTIPOISE` | a productivity index from the reservoir (SI units; the constants convert mD and cP) |
 | `vogel_maximum_rate(k_l, p_r)` | Vogel's maximum rate with the slope `k_l` at `p_r` |
-| `synthetic_data(wp, bc, values, n_rows, seed, instrumentation='full', noise=None, noisy=True, rate_source='test', backend='rust', workers=None, **spread)` | a well's rows simulated at known parameters (section 7) |
+| `synthetic_data(wp, bc, values, n_rows, seed, instrumentation='full', noise=None, noisy=True, rate_source='test', backend='rust', workers=None, gauge_md=None, **spread)` | a well's rows simulated at known parameters (section 7) |
 | `INSTRUMENTATIONS` | the instrumentations `synthetic_data` takes |

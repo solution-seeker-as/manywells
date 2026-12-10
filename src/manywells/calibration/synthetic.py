@@ -18,8 +18,9 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
-from manywells.calibration.data import PHASE_RATES, PRESSURES_AND_TEMPERATURES, CalibrationData, Noise
+from manywells.calibration.data import PHASE_RATES, PRESSURES_AND_TEMPERATURES, CalibrationData, Noise, gauge_depth
 from manywells.calibration.fit import check_backend
+from manywells.calibration.objective import check_gauge_depths, pressure_at
 from manywells.calibration.parameters import apply
 from manywells.datasets.rows import root_features
 from manywells.simulator import SimError, SSDFSimulator
@@ -45,13 +46,17 @@ def operating_points(bc, n, rng, u=(0.2, 1.0), w_lg=None, p_s_spread=0.1) -> lis
     return out
 
 
-def simulate_rows(wp, conditions, backend='rust', workers=None) -> pd.DataFrame:  # spec: CAL-13
+def simulate_rows(wp, conditions, backend='rust', workers=None, gauge_md=None) -> pd.DataFrame:  # spec: CAL-13
     """
     The true observations of the well at each operating point: the inputs (CHK, PDC, WGL, p_r, T_r, T_s) and PBH,
-    PWH, TWH and the phase rates QOIL, QGAS, QWAT (Sm³/h). An operating point without an operating point of the well
-    is left out.
+    PWH, TWH and the phase rates QOIL, QGAS, QWAT (Sm³/h). PBH is the pressure at the gauge's measured depth gauge_md
+    (m from the wellhead) if given, else p_0 (CAL-14). An operating point without an operating point of the well is
+    left out.
     """
     fluid = wp.fluid
+    if gauge_md is not None:
+        gauge_md = gauge_depth(gauge_md)
+        check_gauge_depths(wp.geometry, gauge_md)
 
     def solve(bc):
         try:
@@ -59,6 +64,8 @@ def simulate_rows(wp, conditions, backend='rust', workers=None) -> pd.DataFrame:
         except (SimError, ValueError):
             return None
         f = root_features(root, bc, fluid.rho_o, fluid.rho_w, fluid.rho_g, 1 - fluid.f_o_in_liquid)
+        if gauge_md is not None:
+            f['PBH'] = pressure_at(root, wp.geometry, gauge_md)
         return {
             'CHK': bc.u,
             'PDC': bc.p_s,
@@ -134,21 +141,25 @@ def synthetic_data(
     rate_source='test',
     backend='rust',
     workers=None,
+    gauge_md=None,
     **spread,
 ) -> CalibrationData:
     """
     Calibration data for a well whose parameters are `values` ({name: value}): n_rows operating points around bc
     (operating_points, with `spread`), solved, with noise (unless noisy is False) and instrumented. Every draw comes
-    from numpy.random.default_rng(seed).
+    from numpy.random.default_rng(seed). With gauge_md, the measured depth of a downhole gauge (m from the wellhead),
+    PBH is the pressure there, and the data carry the gauge's depth (CAL-14); else PBH is p_0.
     """
     noise = noise or Noise()
     rng = np.random.default_rng(seed)
     truth = apply(wp, values)
     check_backend(truth, backend)  # Else each row's ValueError reads as a row without an operating point
-    rows = simulate_rows(truth, operating_points(bc, n_rows, rng, **spread), backend=backend, workers=workers)
+    rows = simulate_rows(
+        truth, operating_points(bc, n_rows, rng, **spread), backend=backend, workers=workers, gauge_md=gauge_md
+    )
     if len(rows) == 0:
         raise ValueError('the well has no operating point at any of the operating points drawn')
     if noisy:
         rows = add_noise(rows, noise, rng, rate_source=rate_source)
     rows = rows.assign(RATE_SOURCE=rate_source)  # The noise the rows are weighted with, noisy or not
-    return CalibrationData(instrument(rows, instrumentation, rng), noise=noise)
+    return CalibrationData(instrument(rows, instrumentation, rng), noise=noise, gauge_md=gauge_md)
