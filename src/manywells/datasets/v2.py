@@ -48,7 +48,7 @@ from manywells.slip import HASAN_REGIMES
 from manywells.thermal import ThermalModel
 
 _RELEASE = (
-    'beta2'  # The release label of the datasets that this code generates; None for the final ones  # spec: SMP-50
+    'beta3'  # The release label of the datasets that this code generates; None for the final ones  # spec: SMP-50
 )
 _DATASETS = {kind: f'manywells-{kind}-2' + (f'-{_RELEASE}' if _RELEASE else '') for kind in ('sol', 'nsol')}
 _TABLES = ('wells', 'samples', 'geometry', 'pvt')  # A dataset's tables  # spec: SMP-110

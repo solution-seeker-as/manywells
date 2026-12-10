@@ -1748,3 +1748,14 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Needs sign-off:** no, ruled.
 - **Used by:** `specs/sampling.md`, SMP-75 and SMP-77; `sampling/v2/generate.py`; `docs/datasets.md`.
 - **Ruling:** Bjarne, 2026-12-09, on the points that needed sign-off, each as recommended: $C$ = 250. SMP-75's Basis is aligned with SMP-77's, and both class RP 14E's rule as a design choice after operating practice, within the procedure's four kinds of basis (`specs/sampling.md`, v2: scope and conventions, Basis), as SMP-106's Basis does; SMP-75's sizing is added to the design choices (v2: guesses and design choices), and its Basis cites Madani Sani et al. (2019). D-155's rule is ruled with it. No pilot for D-165 on its own: Bjarne runs a new pilot after a few more changes.
+
+### D-166 · The code generates the third beta
+
+- **Step:** the setup of the third full generation, 2026-12-10, at Bjarne's ask ("Do the setup for a beta3 run"). Follows D-153.
+- **Choice made:** `datasets.v2._RELEASE` is `beta3`: the datasets that this code generates are `manywells-sol-2-beta3` and `manywells-nsol-2-beta3`, with the seeds 2026 and 2027 and the second beta's schema. It is a candidate for the final datasets: if its analysis changes nothing, the final datasets are the same run under the plain names (D-149), from a commit whose `_RELEASE` is None.
+- **Alternatives:** the plain names now, which would make this run the final one before its analysis and record a development version of the code; `beta2` kept, which would give two different datasets one name, since features 023 and 024, D-164 and D-165 change the second beta's wells.
+- **Basis:** a design choice: a commit generates one release (D-149, D-153). A run records its release label and its commit in its settings, and refuses to resume under others (SMP-110), so a run labelled `beta3` becomes the final datasets only by a new run under the plain names, which the same seeds and code make the same wells.
+- **Implemented** (2026-12-10, branch `beta3-setup`): `datasets/v2.py` (`_RELEASE`), SMP-50; `docs/datasets.md`, the datasheets, the CHANGELOG, `scripts/data_generation/v2/generate_dataset.py`'s docstring, `tests/test_datasets_v2.py`, `tests/test_sampling_v2_run.py`.
+- **Needs sign-off:** yes, SMP-50's text (a release's name); the label is Bjarne's.
+- **Used by:** `specs/sampling.md`, SMP-50; `datasets/v2.py`.
+- **Ruling:** Bjarne, 2026-12-10: the next full generation is `beta3`, a candidate for the final datasets; its run waits for his go-ahead.

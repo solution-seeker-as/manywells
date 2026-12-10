@@ -357,12 +357,12 @@ def test_another_runs_settings_stop_the_run(monkeypatch, tmp_path):
             runner.run(kind, 5, tmp_path, seed, processes=1, chunk_size=chunk_size, log=lambda line: None)
     settings = runner._run_settings('sol', SEED, None, 10)
     assert (settings['dataset'], settings['configuration'], settings['n_cells'], settings['backend']) == (
-        'manywells-sol-2-beta2',
+        'manywells-sol-2-beta3',
         'v2.0.0',
         100,
         'rust',
     )
-    assert settings['release'] == 'beta2' and settings['environment'] == v2._environment_record()
+    assert settings['release'] == 'beta3' and settings['environment'] == v2._environment_record()
     assert settings['limits'] == dict(slot=100, redraws=3000, solver_failures=10, dead_dates=None)
     assert settings['start_hurdle'] == generate._START_HURDLE and settings['floor'] == generate._FLOOR
     assert settings['strata'] == ['tail', 'platform', 'subsea', 'onshore']
@@ -567,12 +567,12 @@ def test_a_dataset_written_from_a_run(monkeypatch, tmp_path):
     state = runner.run('sol', 3, tmp_path / 'run', SEED, processes=1, chunk_size=5, log=lambda x: None)
     assert state['complete']
     meta = asm.write_dataset(tmp_path / 'run', tmp_path / 'out', 3, allow_dirty=True)
-    name = 'manywells-sol-2-beta2'  # The datasets that this code generates are the beta's (SMP-50)
+    name = 'manywells-sol-2-beta3'  # The datasets that this code generates are the beta's (SMP-50)
     data = read_dataset(tmp_path / 'out' / name)
     logs = read_dataset(tmp_path / 'out' / f'{name}-logs')
     assert set(data) == {'wells', 'samples', 'geometry', 'pvt', 'metadata'} and data['metadata'] == meta
     assert set(logs) == {'drawn_wells', 'redraws', 'metadata'} and logs['metadata']['companion_of'] == name
-    assert (meta['dataset'], meta['release']) == (name, 'beta2') and meta['environment'] == v2._environment_record()
+    assert (meta['dataset'], meta['release']) == (name, 'beta3') and meta['environment'] == v2._environment_record()
     assert (meta['seed'], meta['n_wells'], meta['configuration'], meta['backend']) == (SEED, 3, 'v2.0.0', 'rust')
     assert meta['quotas'] == dict(tail=1, platform=1, subsea=1, onshore=0)
     assert meta['limits'] == dict(slot=100, redraws=3000, solver_failures=10, dead_dates=None)
