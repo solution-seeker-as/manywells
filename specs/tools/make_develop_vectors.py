@@ -38,7 +38,14 @@ from manywells.pvt.gas import dak_jt_factor, dak_z_factor, gas_viscosity, sutton
 from manywells.pvt.table import PVTTable
 from manywells.pvt.water import water_fvf, water_viscosity
 from manywells.simulator import WellProperties
-from manywells.slip import SlipModel, classify_flow_regime, hasan_probabilities, hasan_rule_quantities
+from manywells.slip import (
+    SlipModel,
+    classify_flow_regime,
+    hasan_probabilities,
+    hasan_rule_quantities,
+    hasan_weight,
+    large_pipe_factor,
+)
 from manywells.thermal import ThermalModel
 from manywells.units import CF_BAR, CF_RS, P_REF, T_REF
 
@@ -292,12 +299,47 @@ HASAN_STATES = (
     (10.0, 0.3, 40.0, 820.0, 0.02, 0.15),
     (2.45, 1.0, 80.0, 780.0, 0.018, 0.127),
 )
-HASAN = SlipModel()
+# The five regimes of feature 019, without the blends and the large-pipe factor (feature 024), whose tables pin
+# develop's default as it was
+HASAN = SlipModel(blends=False, large_pipe=False)
+BLENDED = SlipModel(blends=True, large_pipe=False)  # the blends alone (SLIP-19 to SLIP-21)
+SLIP_024 = SlipModel(blends=True, large_pipe=True)  # develop's default since feature 024
 
 
 def hasan_slip(**kw):
-    """C_0, v_inf and the label of develop's default slip model, the five regimes."""
+    """C_0, v_inf and the label of the five regimes of feature 019."""
     return tuple(HASAN.identify_parameters(**kw)) + (HASAN.flow_regime(**kw),)
+
+
+def blended_slip(**kw):
+    """The five regimes with the blends alone: C_0a, C_0c and v_inf_T, the five probabilities, C_0, v_inf, label."""
+    probs = np.asarray(ca.DM(BLENDED.classify(**kw))).ravel()
+    return (
+        tuple(BLENDED.blended_terms(**kw))
+        + tuple(probs)
+        + tuple(BLENDED.identify_parameters(**kw))
+        + (BLENDED.flow_regime(**kw),)
+    )
+
+
+def large_pipe(rho_g, rho_l, sigma, D):
+    """The large-pipe factor, and the Taylor-bubble rise velocity with it in a vertical cell."""
+    model = SlipModel(blends=False, large_pipe=True)
+    return large_pipe_factor(rho_g, rho_l, sigma, D), model.taylor_drift_velocity(rho_g, rho_l, sigma, D, 1.0)
+
+
+def slip_024(**kw):
+    """C_0, v_inf and the label of develop's default since feature 024: the blends and the large-pipe factor."""
+    return tuple(SLIP_024.identify_parameters(**kw)) + (SLIP_024.flow_regime(**kw),)
+
+
+# (rho_g, rho_l, sigma) and D at D* = 20, 70 and 160: below the limit, on Bhagwat and Ghajar's factor and on the floor
+LARGE_PIPE_FLUIDS = ((80.0, 780.0, 0.018), (15.0, 820.0, 0.025), (40.0, 900.0, 0.06))
+
+
+def laplace_diameters(rho_g, rho_l, sigma):
+    laplace = float(np.sqrt(sigma / (9.81 * (rho_l - rho_g))))
+    return tuple(round(d_star * laplace, 6) for d_star in (20.0, 70.0, 160.0))
 
 
 # (v_g, v_l, alpha, rho_g, rho_l, sigma, D) by classifier: the five regimes' states of HASAN_STATES at alpha = 0.3,
@@ -312,7 +354,9 @@ PROFILE_SCALES = (0.0, 0.5, 1.0, 1.5)
 def scaled_slip(regime_model):
     """C_0 and v_inf of a classifier with its profile parameter scaled (SLIP-18), as a function of the table's inputs."""
     return lambda profile_scale, **kw: tuple(
-        SlipModel(regime_model=regime_model, profile_scale=profile_scale).identify_parameters(**kw)
+        SlipModel(
+            regime_model=regime_model, profile_scale=profile_scale, blends=False, large_pipe=False
+        ).identify_parameters(**kw)
     )
 
 
@@ -491,7 +535,7 @@ TABLES = [
         ('v_g', 'v_l', 'alpha', 'rho_g', 'rho_l', 'sigma', 'D', 'cos_incl'),
         ('C_0', 'v_inf'),
         tuple(s + (0.1524, c) for s in SLIP_STATES for c in (1.0, 0.7, 0.0)),
-        lambda **kw: SlipModel(regime_model='fitted').identify_parameters(**kw),
+        lambda **kw: SlipModel(regime_model='fitted', blends=False, large_pipe=False).identify_parameters(**kw),
     ),
     Table(
         'slip.md',
@@ -550,6 +594,55 @@ TABLES = [
         ('C_0', 'v_inf'),
         tuple((k,) + s + (1.0,) for s in PROFILE_STATES['fitted'] for k in PROFILE_SCALES),
         scaled_slip('fitted'),
+    ),
+    Table(
+        'slip.md',
+        'SLIP-19',
+        ('v', 'v_x'),
+        ('E',),
+        tuple((f * v_x, v_x) for v_x in (0.06, 0.5, 2.0) for f in (0.0, 0.5, 1.0, 1.1, 2.0, 10.0))
+        + ((0.0, 0.0), (0.5, 0.0), (2.0, 0.0)),
+        hasan_weight,
+    ),
+    Table(
+        'slip.md',
+        'SLIP-20, SLIP-21',
+        ('v_g', 'v_l', 'alpha', 'rho_g', 'rho_l', 'sigma', 'D', 'cos_incl'),
+        (
+            'C_0a',
+            'C_0c',
+            'v_inf_T',
+            'p_annular',
+            'p_churn',
+            'p_dispersed',
+            'p_slug',
+            'p_bubbly',
+            'C_0',
+            'v_inf',
+            'regime',
+        ),
+        tuple(
+            (s[0] / a, s[1] / (1 - a), a) + s[2:] + (c,) for s in HASAN_STATES for a in (0.2, 0.5) for c in (1.0, 0.0)
+        ),
+        blended_slip,
+    ),
+    Table(
+        'slip.md',
+        'SLIP-22',
+        ('rho_g', 'rho_l', 'sigma', 'D'),
+        ('F_LP', 'v_inf_T'),
+        tuple(f + (D,) for f in LARGE_PIPE_FLUIDS for D in laplace_diameters(*f)),
+        large_pipe,
+    ),
+    Table(
+        'slip.md',
+        'SLIP-20, SLIP-22',
+        ('v_g', 'v_l', 'alpha', 'rho_g', 'rho_l', 'sigma', 'D', 'cos_incl'),
+        ('C_0', 'v_inf', 'regime'),
+        tuple(
+            (s[0] / a, s[1] / (1 - a), a) + s[2:] + (c,) for s in HASAN_STATES for a in (0.2, 0.5) for c in (1.0, 0.0)
+        ),
+        slip_024,
     ),
     # friction.md
     Table(

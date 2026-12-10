@@ -41,8 +41,13 @@ V2 = 'v2.0.0'
 DEVELOP = 'develop'
 CONFIGURATIONS = (V1, V2, DEVELOP)
 
-# The v2.0.0 configuration's slip law: the five regimes after Hasan et al. with their constants, written out so that a
-# changed default does not change it. profile_scale (SLIP-18) is a well's parameter, which calibration fits.
+# The v1.0.0 configuration's slip law: the fitted classifier with v1.0.0's constants, and neither of develop's
+# switches, written out so that a changed default does not change it
+V1_SLIP = SlipModel(regime_model='fitted', blends=False, large_pipe=False)
+
+# The v2.0.0 configuration's slip law: the five regimes after Hasan et al. with their constants, their blends and the
+# large-pipe factor (specs/features/024-slip-blends.md), written out so that a changed default does not change it.
+# profile_scale (SLIP-18) is a well's parameter, which calibration fits.
 V2_SLIP = SlipModel(
     regime_model='hasan',
     C_0_annular=1.0,
@@ -52,6 +57,8 @@ V2_SLIP = SlipModel(
     f_ms=0.02,
     transition_width=0.02,
     lambda_floor=0.1,
+    blends=True,
+    large_pipe=True,
 )
 V2_THERMAL = ('frictional_heating', 'gravity_term', 'lift_gas_mixing', 'joule_thomson')  # on; any other term off
 
@@ -104,7 +111,7 @@ def v1_well(*, L, D, rho_l, R_s, cp_g, cp_l, f_D, h, f_g, inflow, choke, n_cells
         thermal=ThermalModel(
             h=h, frictional_heating=False, gravity_term=False, lift_gas_mixing=False, joule_thomson=False
         ),
-        slip=SlipModel(regime_model='fitted'),
+        slip=V1_SLIP,
         inflow=inflow,
         choke=choke,
         injection_md=None,
@@ -158,7 +165,7 @@ def differences(wp: WellProperties, configuration: str) -> list:
         if type(wp.friction) is not FixedFrictionFactor:
             out.append(f'friction: {type(wp.friction).__name__}, not FixedFrictionFactor (FRIC-2)')
         out += [f'thermal: {k} is on' for k, v in thermal.items() if v]
-        if wp.slip != SlipModel(regime_model='fitted'):
+        if wp.slip != V1_SLIP:
             out.append(f"slip: not v1.0.0's fitted classifier with its parameters ({wp.slip})")
         if type(wp.inflow) not in (Vogel, ProductivityIndex):
             out.append(f'inflow: {type(wp.inflow).__name__}, not Vogel or ProductivityIndex (INF-1, INF-2)')
@@ -193,8 +200,9 @@ def differences(wp: WellProperties, configuration: str) -> list:
         if type(wp.friction) is not RoughnessFriction or wp.friction.correlation != RoughnessFriction().correlation:
             out.append(f'friction: {wp.friction}, not RoughnessFriction with the default correlation')
         out += [f'thermal: {k} is off' for k, v in thermal.items() if not v]
-        if wp.slip.regime_model != SlipModel().regime_model:
-            out.append(f'slip: regime_model is {wp.slip.regime_model!r}, not {SlipModel().regime_model!r}')
+        for name in ('regime_model', 'blends', 'large_pipe'):
+            if getattr(wp.slip, name) != getattr(SlipModel(), name):
+                out.append(f'slip: {name} is {getattr(wp.slip, name)!r}, not {getattr(SlipModel(), name)!r}')
     return out
 
 

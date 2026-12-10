@@ -188,7 +188,7 @@ v1.0.0 seeded NumPy from process ID × time for `sol-1` and from the process ID 
 ### SMP-40 · Configurations and mapping
 
 - **`v1.0.0` configuration.** Draw SMP-1 to SMP-29 and map them to `develop`'s inputs with `configurations.v1_well`: a vertical `WellGeometry` of length $L$ and diameter $D$ with $N = 100$ cells; the fixed $f_D$ of SMP-3 and v1.0.0's thermal model with $h$; Vogel inflow and the Simpson choke; and the fluid of `configurations.v1_fluid`, a dead oil with the mixed liquid's $\rho_l$ and $c_{pl}$ (SMP-12) and no water, an ideal gas with $\rho_{g,\text{sc}} = p_\text{ref}/(R_s T_\text{ref})$ (PVT-GAS-2), the gas–oil ratio that gives $f_g$, and the surface tension from $\rho_l$ (PVT-MIX-5). It gives back $\rho_l$, $c_{pl}$, $f_g$ and $R_s$, to rounding. The liquid is mixed before the mapping, as v1.0.0 mixed it, so a sample whose liquid is all water (SMP-22 caps the water–liquid fraction at 1) maps as well.
-- **`develop` default.** The same draws, with the oil and the water by their own densities at standard conditions: $\rho_o$, $\rho_w$, the water–liquid ratio $\alpha_{w,l}$ of PVT-MIX-2 and the gas–oil ratio $(f_g/\rho_{g,\text{sc}})/(f_o/\rho_o)$, which give back $f_g$, $\rho_{l,\text{sc}}$ and $c_{pl}$ (PVT-MIX-10); black oil, real gas and the surface tension from the oil and the water (PVT-MIX-11, until feature 023 the oil's, PVT-MIX-7); SMP-41 for the trajectory, SMP-42 for friction, and `develop`'s thermal model with $h$. A sample without oil ($f_o = 0$) has no gas–oil ratio and is a failed solve.
+- **`develop` default.** The same draws, with the oil and the water by their own densities at standard conditions: $\rho_o$, $\rho_w$, the water–liquid ratio $\alpha_{w,l}$ of PVT-MIX-2 and the gas–oil ratio $(f_g/\rho_{g,\text{sc}})/(f_o/\rho_o)$, which give back $f_g$, $\rho_{l,\text{sc}}$ and $c_{pl}$ (PVT-MIX-10); black oil, real gas and the surface tension from the oil and the water (PVT-MIX-11, until feature 023 the oil's, PVT-MIX-7); SMP-41 for the trajectory, SMP-42 for friction, `develop`'s thermal model with $h$, and `develop`'s slip law, the five regimes with Hasan et al.'s blends and the large-pipe factor (SLIP-19 to SLIP-22; until feature 024 without them). A sample without oil ($f_o = 0$) has no gas–oil ratio and is a failed solve.
 
 ### SMP-41 · Trajectory
 
@@ -1076,7 +1076,7 @@ An attempt's well and boundary conditions are:
 | `fluid` | `FluidModel(pvt, rho_w, gor, wlr, cp_g, cp_o, cp_w)`, the surface tension from the oil and the water (the default, PVT-MIX-11; the second beta's datasets took the oil's, PVT-MIX-7) |
 | `friction` | `RoughnessFriction(roughness, correlation='chen')` |
 | `thermal` | `ThermalModel(h)`, every `v2.0.0` term on (the defaults) |
-| `slip` | `V2_SLIP`; `profile_scale` is not drawn (1) |
+| `slip` | `V2_SLIP`, the five regimes with Hasan et al.'s blends and the large-pipe factor (SLIP-19 to SLIP-22; the second beta's datasets took them without, as feature 019 has them); `profile_scale` is not drawn (1) |
 | `inflow` | `Vogel(w_l_max)` with $w_{l,\max} = k_l p_r/1.8$, so that its slope at $p_0 = p_r$ is $J$; `ProductivityIndex(k_l)` with $k_l = J\rho_{l,\text{sc}}/86\thinspace 400$ kg/(s bar) and $\rho_{l,\text{sc}} = (1 - \text{WLR})\thinspace\rho_o + \text{WLR}\thinspace\rho_w$; `Forchheimer(a, b)` for gas and condensate wells (SMP-117) |
 | `choke` | `SimpsonChokeModel(K_c, chk_profile)` |
 | `injection_md` | the valve's MD (SMP-79) while lift is installed, else `None` |

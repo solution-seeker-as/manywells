@@ -1,6 +1,7 @@
 """Tests for manywells.slip."""
 
 import dataclasses
+from dataclasses import replace
 
 import pytest
 import casadi as ca
@@ -10,13 +11,17 @@ from manywells.slip import (
     FITTED_REGIMES,
     HASAN_REGIMES,
     classify_flow_regime,
+    hasan_blends,
     hasan_probabilities,
     hasan_rule_quantities,
+    hasan_weight,
+    large_pipe_factor,
     SlipModel,
 )
+from manywells.units import STD_GRAVITY
 from manywells.pvt.dead_oil import dead_oil_surface_tension
 
-FITTED = SlipModel(regime_model='fitted')
+FITTED = SlipModel(regime_model='fitted', large_pipe=False)  # without the large-pipe factor, as in v1.0.0
 
 
 def _sigma(rho_l, T):
@@ -155,6 +160,8 @@ def test_slip_parameters_are_fields():
         'transition_width',
         'lambda_floor',
         'profile_scale',
+        'blends',
+        'large_pipe',
     ]
     assert (
         SlipModel().regime_model,
@@ -162,7 +169,9 @@ def test_slip_parameters_are_fields():
         SlipModel().transition_width,
         SlipModel().lambda_floor,
         SlipModel().profile_scale,
-    ) == ('hasan', 0.02, 0.02, 0.1, 1.0)
+        SlipModel().blends,
+        SlipModel().large_pipe,
+    ) == ('hasan', 0.02, 0.02, 0.1, 1.0, True, True)
     with pytest.raises(dataclasses.FrozenInstanceError):
         model.C_0_bubbly = 1.0
 
@@ -181,6 +190,8 @@ def test_slip_parameters_are_fields():
         dict(C_0_slug=float('nan')),
         dict(C_0_bubbly=float('inf')),
         dict(v_inf_annular=float('nan')),
+        dict(blends=1),
+        dict(large_pipe=None),
     ],
 )
 def test_slip_model_validates_its_fields(kw):
@@ -210,7 +221,17 @@ def _hasan(states, model=SlipModel()):
     x = ca.SX.sym('x', 7)
     v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl = (x[k] for k in range(7))
     P = hasan_probabilities(
-        v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, model.f_ms, model.transition_width, model.lambda_floor
+        v_gs,
+        v_ls,
+        rho_g,
+        rho_l,
+        sigma,
+        D,
+        cos_incl,
+        model.f_ms,
+        model.transition_width,
+        model.lambda_floor,
+        model.blends,
     )
     Q = ca.vertcat(*hasan_rule_quantities(v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, model.f_ms, model.lambda_floor))
     alpha = 0.5  # any void fraction: C_0 and v_inf depend on the state through v_gs and v_ls only
@@ -222,10 +243,16 @@ def _hasan(states, model=SlipModel()):
 
 
 def _crisp(states, Q, model=SlipModel()):
-    """SLIP-17's regime at each state, and the smallest margin of its rules in units of w."""
+    """SLIP-17's regime at each state, and the smallest margin of its rules in units of w; with the blends, rule A2
+    on annular flow's own void fraction, with the paper's weight of (A-22) (SLIP-21)."""
     v_gs, v_ls = states[0], states[1]
     lam, a_b, a_t, v_gc, v_ms = Q
-    z = np.vstack([v_gs / v_gc - 1, lam - 0.7, (v_gs + v_ls) / v_ms - 1, lam - 1.08 / 2.08, a_b - a_t])
+    C_0a = 1.0
+    if model.blends:
+        past = v_gs > v_gc
+        E_a = np.where(past, np.exp(-0.1 * v_gc / np.where(past, v_gs - v_gc, 1.0)), 0.0)
+        C_0a = 1.15 * (1 - E_a) + 1.0 * E_a
+    z = np.vstack([v_gs / v_gc - 1, lam / C_0a - 0.7, (v_gs + v_ls) / v_ms - 1, lam - 1.08 / 2.08, a_b - a_t])
     A1, A2, M, G, S = z > 0
     regime = np.where(
         A1 & A2, 'annular', np.where(M & G, 'churn', np.where(M, 'dispersed-bubbly', np.where(S, 'slug', 'bubbly')))
@@ -239,13 +266,17 @@ def test_five_regime_probabilities_lie_in_the_unit_interval_and_sum_to_one():  #
     assert np.allclose(P.sum(axis=0), 1.0, rtol=0, atol=1e-12)
 
 
-def test_five_regime_labels_follow_the_hierarchy_away_from_its_boundaries():  # SLIP-13, SLIP-14, SLIP-16, SLIP-17
+FIVE_REGIMES_019 = SlipModel(blends=False, large_pipe=False)  # the five regimes of feature 019
+
+
+@pytest.mark.parametrize('model', [SlipModel(), FIVE_REGIMES_019], ids=['blends', '019'])
+def test_five_regime_labels_follow_the_hierarchy_away_from_its_boundaries(model):  # SLIP-13, SLIP-14, SLIP-16, SLIP-17
     states = _states()
-    P, _, _, Q = _hasan(states)
-    labels = np.array([SlipModel().label(P[:, k]) for k in range(P.shape[1])])
-    crisp, margin = _crisp(states, Q)
+    P, _, _, Q = _hasan(states, model)
+    labels = np.array([model.label(P[:, k]) for k in range(P.shape[1])])
+    crisp, margin = _crisp(states, Q, model)
     far = margin > 5
-    assert far.sum() > len(far) / 2
+    assert far.sum() > 0.4 * len(far)
     assert np.all(labels[far] == crisp[far])
     assert set(crisp[far]) == set(HASAN_REGIMES)
 
@@ -256,9 +287,12 @@ def test_five_regime_parameters_are_table_1_blends():  # SLIP-15
     assert np.all(v_inf >= 0)
 
 
-def test_five_regime_parameters_do_not_depend_on_the_void_fraction():  # SLIP-15: one void fraction
-    """At fixed superficial velocities C_0 and v_inf do not depend on alpha, so the slip law has one root in alpha."""
-    model = SlipModel()
+@pytest.mark.parametrize('blends', [True, False])
+@pytest.mark.parametrize('large_pipe', [True, False])
+def test_five_regime_parameters_do_not_depend_on_the_void_fraction(blends, large_pipe):  # SLIP-15, SLIP-20, SLIP-22
+    """At fixed superficial velocities C_0 and v_inf do not depend on alpha, so the slip law has one root in alpha,
+    with either switch."""
+    model = SlipModel(blends=blends, large_pipe=large_pipe)
     for v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl in [
         (0.6, 0.5, 80.0, 780.0, 0.018, 0.127, 1.0),
         (2.45, 1.0, 80.0, 780.0, 0.018, 0.127, 0.5),
@@ -334,3 +368,121 @@ def test_profile_scale_leaves_annular_flow_alone():  # SLIP-18: C_0 = 1 in annul
     for model in (SlipModel(profile_scale=0.3), SlipModel(regime_model='fitted', profile_scale=0.3)):
         C_0, _ = model.identify_parameters(33.3, 0.43, 0.97, 40.0, 820.0, 0.02, 0.15, 1.0)
         assert abs(float(C_0) - 1.0) < 1e-3
+
+
+# ---------------------------------------------------------------------------
+# Hasan et al.'s blends and the large-pipe factor (SLIP-19 to SLIP-22)
+# ---------------------------------------------------------------------------
+
+
+def test_the_weight_is_close_to_zero_before_its_transition_and_one_far_past_it():  # SLIP-19
+    for v_x in (0.06, 0.5, 2.0, 8.0):
+        bound = np.exp(-0.1 * v_x / (1e-3 * v_x + 0.5e-3))  # the floor 1e-3 v_x and SMO-1's offset, sqrt(1e-6) / 2
+        assert all(0 <= float(hasan_weight(v, v_x)) <= bound for v in np.linspace(0, v_x, 50))
+        assert float(hasan_weight(100 * v_x, v_x)) > 0.99
+    for v_x in (0.5, 2.0, 8.0):  # the paper's weight past the transition: exp(-0.1 / z) at v = (1 + z) v_x
+        for z in (0.1, 0.5, 2.0):
+            assert float(hasan_weight((1 + z) * v_x, v_x)) == pytest.approx(np.exp(-0.1 / z), rel=1e-3)
+    assert float(hasan_weight(1.0, 0.0)) == 1.0 and float(hasan_weight(0.0, 0.0)) == 1.0
+
+
+def test_without_blends_the_terms_are_table_1s():  # SLIP-20
+    state = (2.0 / 0.4, 1.0 / 0.6, 0.4, 60.0, 780.0, 0.02, 0.127, 0.8)
+    for large_pipe in (True, False):
+        model = SlipModel(blends=False, large_pipe=large_pipe)
+        C_0a, C_0c, v_inf_T = model.blended_terms(*state)
+        assert (C_0a, C_0c) == (1.0, 1.15)
+        assert v_inf_T == model.taylor_drift_velocity(60.0, 780.0, 0.02, 0.127, 0.8)
+
+
+def test_the_blends_lie_between_table_1s_values():  # SLIP-20
+    for v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl in zip(*_states(n=1000)):
+        v_gc, v_ms = (
+            float(q) for q in hasan_rule_quantities(v_gs, v_ls, rho_g, rho_l, sigma, D, cos_incl, 0.02, 0.1)[3:]
+        )
+        v_inf_b = float(SlipModel.harmathy_rise_velocity(rho_g, rho_l, sigma))
+        v_inf_T = float(SlipModel.taylor_rise_velocity(rho_g, rho_l, D))
+        C_0a, C_0c, v_bar = (float(b) for b in hasan_blends(v_gs, v_ls, v_gc, v_ms, v_inf_b, v_inf_T, cos_incl))
+        assert 1.0 <= C_0a <= 1.15 and 1.15 <= C_0c <= 1.2
+        assert min(v_inf_b, v_inf_T) - 1e-15 <= v_bar <= max(v_inf_b, v_inf_T) + 1e-15
+
+
+def test_the_large_pipe_factor_is_one_then_bhagwat_and_ghajars_then_the_floor():  # SLIP-22
+    rho_g, rho_l, sigma = 50.0, 750.0, 0.02
+    laplace = np.sqrt(sigma / (STD_GRAVITY * (rho_l - rho_g)))
+    v_inf_b = float(SlipModel.harmathy_rise_velocity(rho_g, rho_l, sigma))
+    for d_star in (5.0, 20.0, 39.0, 41.0, 60.0, 90.0, 101.0, 120.0, 400.0, 2000.0):
+        factor = float(large_pipe_factor(rho_g, rho_l, sigma, d_star * laplace))
+        expected = min(1.0, max((40 / d_star) ** 0.9, 1.53 / (0.35 * np.sqrt(d_star))))
+        assert factor == pytest.approx(expected, abs=1e-3)  # SMO-1's and SMO-2's offsets, sqrt(1e-6) / 2 each
+        # In a vertical pipe wider than SLIP-5's crossing with SLIP-4, the Taylor bubble rises at least as fast as a
+        # small bubble
+        if d_star > (1.53 / 0.35) ** 2:
+            assert float(SlipModel.taylor_rise_velocity(rho_g, rho_l, d_star * laplace)) * factor >= v_inf_b * 0.999
+
+
+def test_the_new_functions_take_casadi_symbols():  # SLIP-19 to SLIP-22
+    x = ca.SX.sym('x', 8)
+    args = (2.0 / 0.4, 1.0 / 0.6, 0.4, 60.0, 780.0, 0.02, 0.127, 0.8)
+    for f in (
+        lambda v: hasan_weight(v[0], v[1]),
+        lambda v: large_pipe_factor(v[3], v[4], v[5], v[6]),
+        lambda v: ca.vertcat(*SlipModel().blended_terms(*(v[k] for k in range(8)))),
+        lambda v: ca.vertcat(*SlipModel().identify_parameters(*(v[k] for k in range(8)))),
+    ):
+        symbolic = np.asarray(ca.Function('f', [x], [f(x)])(args)).ravel()
+        numeric = np.asarray(ca.DM(f(args))).ravel()
+        assert np.allclose(symbolic, numeric, rtol=1e-14, atol=0)
+
+
+def _hasan_point(jg, jl, rho_g, rho_l, sigma, D, cos, f=0.02):
+    """
+    Hasan, Kabir & Sayarpour's (2010) model at a point, with every blend and crisp rules: the regime from the
+    transition criteria at (j_g, j_l), its C_0 and drift velocity, and the void fraction by (A-7). Written from the
+    paper (Appendix and Table 1), independently of manywells.slip.
+    """
+    sin = np.sqrt(max(1 - cos**2, 0.0))
+    drho, jm = rho_l - rho_g, jg + jl
+    vb = 1.53 * (STD_GRAVITY * drho * sigma / rho_l**2) ** 0.25  # (A-8)
+    vT = 0.35 * np.sqrt(STD_GRAVITY * D * drho / rho_l) * np.sqrt(cos) * (1 + sin) ** 1.2  # (A-9), (A-10)
+    vgb = (1.2 * jl + vb) / (4 - 1.2) * cos  # (A-14)
+    lhs = 2 * (f / (2 * D)) ** 0.4 * (rho_l / sigma) ** 0.6 * np.sqrt(0.4 * sigma / (STD_GRAVITY * drho))
+    vms = ((0.725 + 4.15 * np.sqrt(jg / jm)) / lhs) ** (1 / 1.2)  # (A-17)
+    vgc = 3.1 * (STD_GRAVITY * sigma * drho / rho_g**2) ** 0.25  # (A-19)
+
+    def E(a, x):  # exp(-0.1 a / (x - a)) past the transition at a, 0 before it
+        return np.exp(-0.1 * a / (x - a)) if x > a else 0.0
+
+    v_bar = vb * (1 - E(vgb, jg)) + vT * E(vgb, jg)  # (A-13)
+    if jg > vgc:
+        C0 = 1.15 * (1 - E(vgc, jg)) + 1.0 * E(vgc, jg)  # (A-22)
+        if jg / (C0 * jm) > 0.7:
+            return jg / (C0 * jm)
+    if jm > vms and jg > 1.08 * jl:  # churn, (A-21)
+        return jg / ((1.2 * (1 - E(vms, jm)) + 1.15 * E(vms, jm)) * jm + v_bar)
+    if jm > vms:  # dispersed bubbly
+        return jg / (1.2 * jm + vb)
+    if jg > vgb:  # slug, (A-20) the identity in upward flow
+        return jg / (1.2 * jm + v_bar)
+    return jg / (1.2 * jm + vb)
+
+
+def test_with_blends_the_crisp_limit_is_hasan_et_als_model():  # SLIP-19 to SLIP-21, SLIP-17
+    """
+    As the rules' width and the floor of lambda_g go to 0, the five regimes with the blends give Hasan et al.'s void
+    fraction at a point (plans/evidence/slip_blends.py, grid: feature 019's closure grid), where feature 019's
+    closure differs from it by up to 0.28 at the annular boundary.
+    """
+    jg, jl = (a.ravel() for a in np.meshgrid(np.geomspace(0.02, 30, 60), np.geomspace(0.01, 5, 60)))
+    x = ca.SX.sym('x', 2)
+    blended = SlipModel(transition_width=1e-5, lambda_floor=0.0, large_pipe=False)
+    unblended = replace(blended, blends=False)
+    for rho_g, rho_l, sigma, D in ((80.0, 780.0, 0.018, 0.127), (15.0, 820.0, 0.025, 0.127)):
+        for cos in (1.0, 0.5, 0.0):
+            reference = np.array([_hasan_point(a, b, rho_g, rho_l, sigma, D, cos) for a, b in zip(jg, jl)])
+            error = {}
+            for model in (blended, unblended):
+                C_0, v_inf = model.identify_parameters(2 * x[0], 2 * x[1], 0.5, rho_g, rho_l, sigma, D, cos)
+                f = ca.Function('alpha', [x], [x[0] / (C_0 * (x[0] + x[1]) + v_inf)]).map(len(jg))
+                error[model.blends] = np.abs(np.asarray(f(np.vstack([jg, jl]))).ravel() - reference).max()
+            assert error[True] <= 0.005 and error[False] > 0.1

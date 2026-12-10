@@ -8,7 +8,7 @@
 //! v_g = C_0 v_m + v_inf, with C_0 and v_inf blended over the regimes of a classifier, at the inclination of the cell.
 //! The classifier is v1.0.0's fitted one (three regimes) or the rules of Hasan et al.'s hierarchy (five regimes).
 
-use crate::smoothing::softmax3;
+use crate::smoothing::{max_approx, min_approx, softmax3};
 use crate::units::STD_GRAVITY;
 
 /// The classifier of the slip law: SlipModel.regime_model
@@ -22,7 +22,8 @@ pub enum RegimeModel {
 
 /// SlipModel's fields: the classifier; the fitted classifier's profile parameter of each regime and annular drift
 /// velocity (m/s); the five-regime classifier's friction factor in (A-17), logistic width and floor of the no-slip
-/// gas fraction; and either classifier's scale of C_0 - 1 (SLIP-18)
+/// gas fraction; either classifier's scale of C_0 - 1 (SLIP-18); the five regimes' blends (SLIP-19 to SLIP-21); and
+/// either classifier's large-pipe factor (SLIP-22)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Slip {
     pub regime_model: RegimeModel,
@@ -34,14 +35,20 @@ pub struct Slip {
     pub transition_width: f64,
     pub lambda_floor: f64,
     pub profile_scale: f64,
+    pub blends: bool,
+    pub large_pipe: bool,
 }
 
 impl Default for Slip {
     fn default() -> Self {
         Self { regime_model: RegimeModel::Hasan, c_0_annular: 1.0, c_0_slug: 1.175, c_0_bubbly: 1.2, v_inf_annular: 0.0,
-               f_ms: 0.02, transition_width: 0.02, lambda_floor: 0.1, profile_scale: 1.0 }
+               f_ms: 0.02, transition_width: 0.02, lambda_floor: 0.1, profile_scale: 1.0, blends: true,
+               large_pipe: true }
     }
 }
+
+/// Pipe diameter in Laplace lengths above which a Taylor bubble cannot exist (SLIP-22)
+const D_STAR_LARGE: f64 = 40.0;
 
 /// The regimes of each classifier, in the order of its probabilities
 pub const FITTED_REGIMES: [&str; 3] = ["annular", "slug-churn", "bubbly"];
@@ -88,26 +95,62 @@ pub fn hasan_rule_quantities(v_gs: f64, v_ls: f64, rho_g: f64, rho_l: f64, sigma
 /// al.'s hierarchy as a soft decision tree (hasan_probabilities in slip.py)
 #[allow(clippy::too_many_arguments)]
 pub fn hasan_probabilities(v_gs: f64, v_ls: f64, rho_g: f64, rho_l: f64, sigma: f64, d: f64, cos_incl: f64,
-                           slip: &Slip) -> [f64; 5] {  // spec: SLIP-13, SLIP-14
+                           slip: &Slip) -> [f64; 5] {  // spec: SLIP-13, SLIP-14, SLIP-21
     let [lambda_g, alpha_b, alpha_t, v_gc, v_ms] = hasan_rule_quantities(v_gs, v_ls, rho_g, rho_l, sigma, d, cos_incl,
                                                                          slip);
-    let margins = [v_gs / v_gc - 1.0, lambda_g - 0.7, (v_gs + v_ls) / v_ms - 1.0, lambda_g - 1.08 / 2.08,
-                   alpha_b - alpha_t];
+    // With the blends, rule A2 tests annular flow's own void fraction, with its blended C_0 (SLIP-21)
+    let z_a2 = if slip.blends { lambda_g / annular_profile(v_gs, v_gc) - 0.7 } else { lambda_g - 0.7 };
+    let margins = [v_gs / v_gc - 1.0, z_a2, (v_gs + v_ls) / v_ms - 1.0, lambda_g - 1.08 / 2.08, alpha_b - alpha_t];
     let [s_a1, s_a2, s_m, s_g, s_s] = margins.map(|z| 0.5 * (1.0 + (z / (2.0 * slip.transition_width)).tanh()));
     let a = s_a1 * s_a2;
     [a, (1.0 - a) * s_m * s_g, (1.0 - a) * s_m * (1.0 - s_g), (1.0 - a) * (1.0 - s_m) * s_s,
      (1.0 - a) * (1.0 - s_m) * (1.0 - s_s)]
 }
 
+/// Hasan et al.'s (2010) weight of a regime past its transition at the velocity v_x (m/s), exp(-0.1 v_x / (v - v_x)),
+/// with v - v_x floored smoothly at 1e-3 v_x: close to 0 below v_x, 1 far past it, and 1 where v_x = 0
+pub fn hasan_weight(v: f64, v_x: f64) -> f64 {  // spec: SLIP-19
+    (-0.1 * v_x / max_approx(v - v_x, 1e-3 * v_x, 1e-6)).exp()
+}
+
+/// Annular flow's blended profile parameter, from 1.15 at v_gc to 1.0 far past it, (A-22)
+pub fn annular_profile(v_gs: f64, v_gc: f64) -> f64 {  // spec: SLIP-20
+    let e_a = hasan_weight(v_gs, v_gc);
+    1.15 * (1.0 - e_a) + 1.0 * e_a
+}
+
+/// Hasan et al.'s (2010) blends within the five regimes, from the superficial velocities, the rules' v_gc and v_ms,
+/// the bubble's rise velocity and the Taylor bubble's as the drift velocity takes it (m/s): annular flow's C_0 (A-22),
+/// churn flow's (A-21) and the drift velocity of slug and churn flow (A-13), as [C_0a, C_0c, v_inf_T]
+#[allow(clippy::too_many_arguments)]
+pub fn hasan_blends(v_gs: f64, v_ls: f64, v_gc: f64, v_ms: f64, v_inf_b: f64, v_inf_t: f64,
+                    cos_incl: f64) -> [f64; 3] {  // spec: SLIP-20
+    let v_gb = (1.2 * v_ls + v_inf_b) * cos_incl / 2.8;
+    let e_c = hasan_weight(v_gs + v_ls, v_ms);
+    let e_s = hasan_weight(v_gs, v_gb);
+    [annular_profile(v_gs, v_gc), 1.2 * (1.0 - e_c) + 1.15 * e_c, v_inf_b * (1.0 - e_s) + v_inf_t * e_s]
+}
+
+/// The factor on the Taylor-bubble rise velocity in a wide pipe: Bhagwat and Ghajar's (2014) min(1, (40 / D*)^0.9),
+/// with D* the inner diameter d (m) in Laplace lengths, floored at the ratio of the bubble's rise velocity to the
+/// Taylor bubble's in a vertical pipe, 1.53 / (0.35 sqrt(D*)), at sigma the surface tension (J/m²)
+pub fn large_pipe_factor(rho_g: f64, rho_l: f64, sigma: f64, d: f64) -> f64 {  // spec: SLIP-22
+    let d_star = d * (STD_GRAVITY * (rho_l - rho_g) / sigma).sqrt();
+    let factor = max_approx((D_STAR_LARGE / d_star).powf(0.9), 1.53 / (0.35 * d_star.sqrt()), 1e-6);
+    min_approx(factor, 1.0, 1e-6)
+}
+
 /// The terms of the slip law at a point that do not depend on the void fraction: the fitted classifier's two
-/// velocity features, or the five regimes' probabilities, from the superficial velocities, and the rise velocities.
-/// With the phase mass fluxes fixed, as in the march, the superficial velocities do not depend on alpha either, so
-/// these are computed once per pressure.
+/// velocity features, or the five regimes' probabilities and annular and churn flow's profile parameters, from the
+/// superficial velocities, and the rise velocities. With the phase mass fluxes fixed, as in the march, the
+/// superficial velocities do not depend on alpha either, so these are computed once per pressure.
 #[derive(Clone, Copy, Debug)]
 pub struct SlipTerms {
     c_1: f64,
     c_3: f64,
     hasan: [f64; 5],
+    c_0_annular: f64,
+    c_0_churn: f64,
     cos_incl: f64,
     v_inf_slug: f64,
     v_inf_bubbly: f64,
@@ -128,15 +171,28 @@ impl SlipTerms {
             }
             RegimeModel::Hasan => (0.0, 0.0, hasan_probabilities(v_gs, v_ls, rho_g, rho_l, sigma, d, cos_incl, slip)),
         };
-        Self {
-            c_1,
-            c_3,
-            hasan,
-            cos_incl,
-            v_inf_slug: taylor_rise_velocity(rho_g, rho_l, d) * deviation_factor(cos_incl),
-            v_inf_bubbly: harmathy_rise_velocity(rho_g, rho_l, sigma),
-            slip: *slip,
+        // The Taylor-bubble rise velocity at the cell's inclination, and in a wide pipe
+        let mut v_inf_slug = taylor_rise_velocity(rho_g, rho_l, d) * deviation_factor(cos_incl);
+        if slip.large_pipe {
+            v_inf_slug *= large_pipe_factor(rho_g, rho_l, sigma, d); // spec: SLIP-22
         }
+        let v_inf_bubbly = harmathy_rise_velocity(rho_g, rho_l, sigma);
+        // Table 1's annular and churn values, or Hasan et al.'s blends within the five regimes
+        let (c_0_annular, c_0_churn) = if slip.regime_model == RegimeModel::Hasan && slip.blends {
+            let [_, _, _, v_gc, v_ms] = hasan_rule_quantities(v_gs, v_ls, rho_g, rho_l, sigma, d, cos_incl, slip);
+            let [c_0a, c_0c, v_inf_t] = hasan_blends(v_gs, v_ls, v_gc, v_ms, v_inf_bubbly, v_inf_slug, cos_incl);
+            v_inf_slug = v_inf_t;
+            (c_0a, c_0c)
+        } else {
+            (1.0, 1.15)
+        };
+        Self { c_1, c_3, hasan, c_0_annular, c_0_churn, cos_incl, v_inf_slug, v_inf_bubbly, slip: *slip }
+    }
+
+    /// Annular and churn flow's profile parameters and the drift velocity of slug and churn flow (m/s) of the five
+    /// regimes: [C_0a, C_0c, v_inf_T] (SLIP-20)
+    pub fn blended_terms(&self) -> [f64; 3] {
+        [self.c_0_annular, self.c_0_churn, self.v_inf_slug]
     }
 
     /// The fitted classifier's probabilities [p_annular, p_slug, p_bubbly] at void fraction alpha
@@ -171,7 +227,8 @@ impl SlipTerms {
             RegimeModel::Hasan => {
                 // Table 1 of Hasan et al. (2010) for upward cocurrent flow; independent of alpha
                 let [p_annular, p_churn, p_dispersed, p_slug, p_bubbly] = self.hasan;
-                let c_0 = 1.0 * p_annular + 1.15 * p_churn + 1.2 * (p_dispersed + p_slug + p_bubbly); // spec: SLIP-15
+                let c_0 = self.c_0_annular * p_annular + self.c_0_churn * p_churn
+                    + 1.2 * (p_dispersed + p_slug + p_bubbly); // spec: SLIP-15, SLIP-20
                 let v_inf = self.v_inf_bubbly * (p_bubbly + p_dispersed) + self.v_inf_slug * (p_slug + p_churn); // spec: SLIP-15
                 (self.slip.scaled_profile(c_0), v_inf)
             }
@@ -180,9 +237,15 @@ impl SlipTerms {
 }
 
 impl Slip {
-    /// v1.0.0's fitted classifier with its constants, the slip model of the v1.0.0 configuration
+    /// v1.0.0's fitted classifier with its constants and neither of develop's switches, the slip model of the v1.0.0
+    /// configuration
     pub fn fitted() -> Self {
-        Self { regime_model: RegimeModel::Fitted, ..Self::default() }
+        Self { regime_model: RegimeModel::Fitted, blends: false, large_pipe: false, ..Self::default() }
+    }
+
+    /// The five regimes of feature 019, without the blends and the large-pipe factor
+    pub fn five_regimes() -> Self {
+        Self { blends: false, large_pipe: false, ..Self::default() }
     }
 
     /// C_0 scaled about 1 by profile_scale; at the default, 1, C_0 as it is, to the bit
@@ -203,6 +266,13 @@ impl Slip {
     pub fn classify(&self, v_g: f64, v_l: f64, alpha: f64, rho_g: f64, rho_l: f64, sigma: f64, d: f64,
                     cos_incl: f64) -> Vec<f64> {
         SlipTerms::new(alpha * v_g, (1.0 - alpha) * v_l, rho_g, rho_l, sigma, d, cos_incl, self).probabilities(alpha)
+    }
+
+    /// The five regimes' [C_0a, C_0c, v_inf_T] at a point in a cell of inclination cos_incl (SLIP-20)
+    #[allow(clippy::too_many_arguments)]
+    pub fn blended_terms(&self, v_g: f64, v_l: f64, alpha: f64, rho_g: f64, rho_l: f64, sigma: f64, d: f64,
+                         cos_incl: f64) -> [f64; 3] {
+        SlipTerms::new(alpha * v_g, (1.0 - alpha) * v_l, rho_g, rho_l, sigma, d, cos_incl, self).blended_terms()
     }
 
     /// The slip parameters (C_0, v_inf) at a point in a cell of inclination cos_incl
@@ -314,6 +384,46 @@ mod tests {
         for alpha in [0.05, 0.3, 0.7, 0.95] {
             let (c, v) = at(alpha);
             assert!((c - c_0).abs() < 1e-12 && (v - v_inf).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn the_weight_is_zero_before_its_transition_and_one_far_past_it() {  // SLIP-19
+        for v_x in [0.5, 2.0, 8.0] {
+            assert!(hasan_weight(0.5 * v_x, v_x) < 1e-30 && hasan_weight(v_x, v_x) < (-50.0f64).exp());
+            assert!((hasan_weight(1.1 * v_x, v_x) - (-1.0f64).exp()).abs() < 1e-3);
+            assert!(hasan_weight(100.0 * v_x, v_x) > 0.99);
+        }
+        assert_eq!(hasan_weight(1.0, 0.0), 1.0);
+        assert_eq!(hasan_weight(0.0, 0.0), 1.0);
+    }
+
+    #[test]
+    fn the_large_pipe_factor_is_one_then_bhagwat_and_ghajars_then_the_floor() {  // SLIP-22
+        let (rho_g, rho_l, sigma) = (50.0, 750.0, 0.02);
+        let laplace = (sigma / (STD_GRAVITY * (rho_l - rho_g))).sqrt();
+        for d_star in [5.0, 20.0, 30.0, 60.0, 90.0, 120.0, 400.0] {
+            let factor = large_pipe_factor(rho_g, rho_l, sigma, d_star * laplace);
+            let expected = 1.0f64.min((40.0f64 / d_star).powf(0.9).max(1.53 / (0.35 * f64::sqrt(d_star))));
+            assert!((factor - expected).abs() < 1e-3, "{d_star}: {factor} against {expected}");
+            // In a vertical pipe the Taylor bubble rises at least as fast as a small bubble, to SMO's offset
+            let v_inf_t = taylor_rise_velocity(rho_g, rho_l, d_star * laplace) * factor;
+            assert!(v_inf_t >= harmathy_rise_velocity(rho_g, rho_l, sigma) * (1.0 - 1e-3) || d_star < 19.0);
+        }
+    }
+
+    #[test]
+    fn the_blends_stay_between_table_1s_values_and_are_table_1s_without_them() {  // SLIP-20
+        let (rho_g, rho_l, sigma, d) = (60.0, 780.0, SIGMA, 0.127);
+        for (v_gs, v_ls) in [(0.05, 1.0), (0.6, 0.5), (1.2, 0.3), (2.0, 4.0), (8.0, 0.2), (30.0, 0.05)] {
+            for cos_incl in [1.0, 0.5, 0.0] {
+                let [c_0a, c_0c, v_inf_t] = Slip::default().blended_terms(v_gs / 0.5, v_ls / 0.5, 0.5, rho_g, rho_l,
+                                                                          sigma, d, cos_incl);
+                assert!((1.0..=1.15).contains(&c_0a) && (1.15..=1.2).contains(&c_0c) && v_inf_t >= 0.0);
+                let unblended = Slip { blends: false, ..Slip::default() };
+                assert_eq!(unblended.blended_terms(v_gs / 0.5, v_ls / 0.5, 0.5, rho_g, rho_l, sigma, d, cos_incl)[..2],
+                           [1.0, 1.15]);
+            }
         }
     }
 

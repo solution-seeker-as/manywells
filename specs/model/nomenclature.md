@@ -99,6 +99,11 @@ Parameters and quantities of `develop`'s options, in addition (the dataclass fie
 | $v_{gc}$, $v_{ms}$ | – | m/s | gas velocity for annular flow and mixture velocity of dispersed bubbly flow (SLIP-12) |
 | $f_{ms}$, $w$, $\epsilon_\lambda$ | `f_ms`, `transition_width`, `lambda_floor` | – | the five regimes' friction factor in (A-17), logistic width of their rules, and floor of $\lambda_g$ (SLIP-12, SLIP-13) |
 | $\kappa_0$, $C_0^\ast$ | `profile_scale` | – | the scale of $C_0 - 1$, with either classifier, and the scaled profile parameter (SLIP-18); a free parameter of a calibration (CAL-5) |
+| – | `blends`, `large_pipe` | – | the slip law's switches: Hasan et al.'s blends within the five regimes (SLIP-19 to SLIP-21) and the large-pipe factor with either classifier (SLIP-22); both on by default and in `v2.0.0`, off in `v1.0.0` |
+| $E$ | `hasan_weight` | – | Hasan et al.'s weight of a regime past its transition at $v_x$ (SLIP-19) |
+| $C_{0a}$, $C_{0c}$ | `annular_profile`, `hasan_blends` | – | annular and churn flow's blended profile parameters (SLIP-20) |
+| $\bar v_{\infty T}$, $v_{gb}$ | `hasan_blends` | m/s | the blended drift velocity of slug and churn flow, and the gas velocity of the bubbly–slug transition, (A-14) (SLIP-20) |
+| $D^\ast$, $F_{LP}$ | `large_pipe_factor` | – | the pipe's diameter in Laplace lengths, $D\sqrt{g\Delta\rho/\sigma}$, and the large-pipe factor on the Taylor-bubble rise velocity (SLIP-22) |
 
 Boundary conditions and controls (v1.0.0's `BoundaryConditions`):
 
