@@ -30,11 +30,12 @@ from manywells.calibration import (
 )
 from manywells.calibration import synthetic
 from manywells.calibration.fit import priors_for, residual_table
-from manywells.calibration.objective import BARRIER, Objective, predicted, row_conditions, row_fluids
+from manywells.calibration.objective import BARRIER, Objective, predicted, pressure_at, row_conditions, row_fluids
 from manywells.calibration.parameters import MILLIDARCY, CENTIPOISE
 from manywells.calibration.synthetic import INSTRUMENTATIONS, add_noise, instrument, operating_points, synthetic_data
 from manywells.datasets.rows import root_features
 from manywells.friction import FixedFrictionFactor
+from manywells.geometry import WellGeometry
 from manywells.inflow import ProductivityIndex, Vogel
 from manywells.simulator import BoundaryConditions, WellProperties
 from manywells.slip import SlipModel
@@ -101,6 +102,9 @@ def test_data_keeps_an_index_as_a_column():
         (lambda df: df.assign(PWH_SD=[0.0, 1.0]), 'PWH_SD must be positive'),
         (lambda df: df.assign(PWH=['40', 'x']), 'non-numeric'),
         (lambda df: df.assign(CHK=['0.5', 'x']), 'non-numeric'),
+        (lambda df: df.assign(PBH_MD=[-1.0, 1500.0]), 'PBH_MD must be a measured depth'),
+        (lambda df: df.assign(PBH_MD=[np.inf, 1500.0]), 'PBH_MD must be a measured depth'),
+        (lambda df: df.assign(PBH_MD=['1500', 'x']), 'PBH_MD has non-numeric'),
     ],
 )
 def test_data_rejects_malformed_rows(change, match):
@@ -150,6 +154,25 @@ def test_noise_defaults_and_overrides():
     assert sd[0].tolist() == [noise.PBH, noise.PWH, noise.TWH, 0.05]
     assert sd[1].tolist() == [noise.PBH, 0.5, noise.TWH, noise.rate_mpfm]
     assert CalibrationData(rows()).noise_sd()[:, 3].tolist() == [noise.rate_test] * 2
+
+
+@pytest.mark.parametrize('md', [-1.0, np.nan, np.inf, True, '1500', [1500.0]])
+def test_data_rejects_a_gauge_md_that_is_not_a_depth(md):
+    """CAL-14: gauge_md is a finite, non-negative number of metres, or None."""
+    with pytest.raises(ValueError, match='gauge_md must be a measured depth'):
+        CalibrationData(rows(), gauge_md=md)
+
+
+def test_gauge_depths():
+    """CAL-14: a row's PBH_MD overrides gauge_md; NaN where PBH is at the bottom of the tubing."""
+    assert np.isnan(CalibrationData(rows()).gauge_depths()).all()
+    data = CalibrationData(rows(), gauge_md=np.int64(1500))
+    assert data.gauge_md == 1500.0 and type(data.gauge_md) is float
+    assert data.gauge_depths().tolist() == [1500.0, 1500.0]
+    own = rows(PBH_MD=[np.nan, '1200'])
+    assert CalibrationData(own, gauge_md=1500.0).gauge_depths().tolist() == [1500.0, 1200.0]
+    md = CalibrationData(own).gauge_depths()
+    assert np.isnan(md[0]) and md[1] == 1200.0
 
 
 def test_row_inputs():
@@ -299,6 +322,48 @@ def test_predicted_observations_are_the_dataset_features():
     assert p[3] == pytest.approx(11.5)
 
 
+def gauge_case():
+    """A fake root on a vertical well of three cells, 3000 m: points at 3000, 2000, 1000 and 0 m measured depth,
+    bottomhole first, with pressures 160, 120, 90 and 40 bar."""
+    root = fake_root()
+    X = root.state.copy()
+    X[:, 0] = [160.0, 120.0, 90.0, 40.0]
+    return replace(root, x=X.ravel()), WellGeometry.vertical(3000.0, 3)
+
+
+def test_pressure_at_interpolates_the_profile_in_measured_depth():
+    """CAL-14: a grid point's pressure at its depth, linear in measured depth between grid points."""
+    root, geo = gauge_case()
+    assert [pressure_at(root, geo, md) for md in (3000.0, 2000.0, 1000.0, 0.0)] == [160.0, 120.0, 90.0, 40.0]
+    assert pressure_at(root, geo, 2500.0) == 140.0 and pressure_at(root, geo, 1900.0) == pytest.approx(117.0)
+    with pytest.raises(ValueError, match='outside the tubing'):
+        pressure_at(root, geo, 3000.5)
+    with pytest.raises(ValueError, match='points'):
+        pressure_at(root, WellGeometry.vertical(3000.0, 4), 2500.0)
+
+
+def test_predicted_pbh_at_the_gauge():
+    """CAL-8, CAL-14: PBH at the gauge's measured depth, the other observations unchanged; p_0 without a gauge."""
+    root, geo = gauge_case()
+    bc, f = BoundaryConditions(), WP.fluid
+    p = predicted(root, bc, f, geo, 2500.0)
+    assert p[0] == 140.0 and p[1:].tolist() == predicted(root, bc, f)[1:].tolist()
+    assert predicted(root, bc, f, geo, np.nan)[0] == predicted(root, bc, f)[0] == 160.0
+
+
+def test_a_gauge_below_the_tubing_is_refused():
+    """CAL-14: the model has no pressure below the bottom of its tubing, so calibrate and evaluate refuse a gauge
+    there, from gauge_md or a row's PBH_MD, before any solve."""
+    L, parameters = WP.geometry.L, priors_for(WP, ['K_c'])
+    for data in (CalibrationData(rows(), gauge_md=L + 1.0), CalibrationData(rows(PBH_MD=[np.nan, L + 1.0]))):
+        with pytest.raises(ValueError, match='below the bottom'):
+            Objective(WP, data, BoundaryConditions(), parameters)
+        with pytest.raises(ValueError, match='below the bottom'):
+            evaluate(WP, data, BoundaryConditions())
+    at_the_bottom = Objective(WP, CalibrationData(rows(), gauge_md=L), BoundaryConditions(), parameters)
+    assert at_the_bottom.gauge_md.tolist() == [L, L]
+
+
 def test_scaled_residuals_masks_and_barrier():
     """CAL-9, CAL-10: noise-scaled residuals, log residuals for the rate, missing ones left out, and the barrier
     for every observation of a row with no operating point."""
@@ -384,6 +449,26 @@ def test_noise_is_seeded_and_keeps_the_fractions():
     pd.testing.assert_frame_equal(a, b)
     assert np.allclose(a['QGAS'] / a['QOIL'], 200.0) and np.allclose(a['QWAT'] / a['QOIL'], 0.1)
     assert not np.allclose(a['PBH'], df['PBH']) and (a['RATE_SOURCE'] == 'test').all()
+
+
+def test_synthetic_data_carry_the_gauge(monkeypatch):
+    """CAL-13, CAL-14: the rows are simulated with the gauge's depth, and the data carry it."""
+    seen = {}
+
+    def fake(wp, conditions, **kw):
+        seen.update(kw)
+        return table(len(conditions))
+
+    monkeypatch.setattr(synthetic, 'simulate_rows', fake)
+    data = synthetic_data(WP, BoundaryConditions(), {}, 4, seed=0, gauge_md=1500.0)
+    assert seen['gauge_md'] == 1500.0 and data.gauge_md == 1500.0
+    assert synthetic_data(WP, BoundaryConditions(), {}, 4, seed=0).gauge_md is None
+
+
+def test_simulate_rows_refuses_a_gauge_outside_the_tubing():
+    for md, match in [(WP.geometry.L + 1.0, 'below the bottom'), (-1.0, 'gauge_md must be')]:
+        with pytest.raises(ValueError, match=match):
+            synthetic.simulate_rows(WP, [BoundaryConditions()], gauge_md=md)
 
 
 def test_rows_without_noise_keep_their_rate_source(monkeypatch):
