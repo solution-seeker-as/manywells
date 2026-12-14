@@ -14,7 +14,6 @@ or unstable; the operating point is the stable root (specs/model/solution.md).
 """
 
 import logging
-import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -185,29 +184,16 @@ class SSDFSimulator:
         x = [p, v_g, v_l, alpha, rho_g, rho_l, T],
     where p is pressure, v_g and v_l are gas and liquid velocities, alpha is the volumetric fraction of gas,
     rho_g and rho_l are the gas and liquid densities, and T is temperature.
-
-    Deprecated: SSDFSimulator(wp, bc) with simulate() and the x_guess attribute, which returns the operating point's
-    state as a flat list. It is removed in v2.0.0.
     """
 
-    def __init__(
-        self, well_properties: WellProperties, boundary_conditions: BoundaryConditions = None, backend: str = 'casadi'
-    ):
+    def __init__(self, well_properties: WellProperties, backend: str = 'casadi'):
         """
         :param well_properties: Well properties (object of type WellProperties)
-        :param boundary_conditions: Deprecated; pass the boundary conditions to simulate() instead
         :param backend: 'casadi' or 'rust' (the core's component classes only)
         """
-        if boundary_conditions is not None:
-            warnings.warn(
-                'SSDFSimulator(wp, bc) is deprecated: use SSDFSimulator(wp) and simulate(bc), which returns '
-                'the operating point as a Root',
-                DeprecationWarning,
-                stacklevel=2,
-            )
+        if isinstance(backend, BoundaryConditions):  # The two-argument form, removed in v2.0.0
+            raise TypeError('SSDFSimulator(wp, bc) was removed in v2.0.0: use SSDFSimulator(wp) and simulate(bc)')
         self.wp = well_properties  # Well properties
-        self.bc = boundary_conditions  # Boundary conditions of the deprecated simulate()
-        self.x_guess = None  # Initial guess of the deprecated simulate()
 
         self.geo = well_properties.geometry  # Convenience alias
         self.n_cells = self.geo.n_cells
@@ -260,25 +246,19 @@ class SSDFSimulator:
             )
         return rs
 
-    def simulate(self, bc: BoundaryConditions = None, x_guess=None):
+    def simulate(self, bc: BoundaryConditions, x_guess=None):
         """
         The operating point at bc: the stable root, or the one with the lowest bottomhole pressure if there are
         several (SOL-4 to SOL-6).
 
-        :param bc: Boundary conditions. Deprecated: None, with the boundary conditions given to the constructor
+        :param bc: Boundary conditions
         :param x_guess: An extra start for the search, as in root_set. The search still runs all its own starts, so
             the guess does not make it faster, and a root found only from the guess can change the operating point
-        :return: The operating point (Root); a flat list of its state in the deprecated form
+        :return: The operating point (Root)
         :raises NoOperatingPoint: if there is no stable root. A closed choke (u = 0) has none: its only steady state
             is the zero flow of a shut-in well, which is not an admissible state (SOL-1)
         :raises ValueError: unless p_r > p_s, as root_set
         """
-        legacy = bc is None
-        if legacy:
-            if self.bc is None:
-                raise TypeError('simulate() needs the boundary conditions')
-            bc = self.bc
-            x_guess = self.x_guess if x_guess is None else x_guess
         rs = self.root_set(bc, x_guess=x_guess)
         if rs.operating_point is None:
             raise NoOperatingPoint(rs)
@@ -293,7 +273,7 @@ class SSDFSimulator:
                 '%d stable roots; the operating point is the one with the lowest p_0 (SOL-6)',
                 sum(r.label == 'stable' for r in rs.roots),
             )
-        return rs.operating_point.x.tolist() if legacy else rs.operating_point
+        return rs.operating_point
 
     def solution_as_df(self, x):
         """

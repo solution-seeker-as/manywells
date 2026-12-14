@@ -218,16 +218,11 @@ def test_the_lift_gas_temperature_defaults_to_the_ambient_temperature_at_the_inj
     assert ub[6] == 500.0 + 50.0
 
 
-def test_deprecated_two_argument_constructor():
-    """SSDFSimulator(wp, bc) with simulate() still works, with a warning, and returns the state as a flat list."""
-    geo = WellGeometry.vertical(2000, 10)
-    wp = WellProperties(geometry=geo, fluid=FluidModel(pvt=DeadOil(rho_o=density_from_api(35.0))))
-    bc = BoundaryConditions(p_r=200, p_s=20, u=0.8)
-    with pytest.warns(DeprecationWarning):
-        sim = SSDFSimulator(wp, bc)
-    x = sim.simulate()
-    assert isinstance(x, list) and len(x) == DIM_X * (geo.n_cells + 1)
-    assert np.allclose(x, SSDFSimulator(wp).simulate(bc).x)
+def test_the_two_argument_form_is_removed():
+    """SSDFSimulator(wp, bc), deprecated before v2.0.0, is refused with a message that names its replacement."""
+    wp = WellProperties(geometry=WellGeometry.vertical(100, 3, D=0.1))
+    with pytest.raises(TypeError, match=r'simulate\(bc\)'):
+        SSDFSimulator(wp, BoundaryConditions())
 
 
 # ---------------------------------------------------------------------------
@@ -344,18 +339,13 @@ class GuessRecorder:
 
 
 def test_x_guess_reaches_the_search():
-    """The deprecated simulate() keeps an x_guess it is given, and a Root is a guess by its state."""
+    """simulate() passes an x_guess it is given to the search, and a Root is a guess by its state."""
     wp, bc = WellProperties(geometry=WellGeometry.vertical(100, 3, D=0.1)), BoundaryConditions()
-    with pytest.warns(DeprecationWarning):
-        sim = SSDFSimulator(wp, bc)
+    sim = SSDFSimulator(wp)
     sim._roots = GuessRecorder()
     with pytest.raises(NoOperatingPoint):
-        sim.simulate(x_guess=[1.0] * 28)
+        sim.simulate(bc, x_guess=[1.0] * 28)
     assert sim._roots.x_guess == [1.0] * 28
-    sim.x_guess = [2.0] * 28
-    with pytest.raises(NoOperatingPoint):
-        sim.simulate()
-    assert sim._roots.x_guess == [2.0] * 28
 
     root = Root(
         x=np.arange(28.0), label='stable', slope=-1.0, choked=False, flow_regime=('slug',) * 4, w_res=1.0, w_g_res=0.1

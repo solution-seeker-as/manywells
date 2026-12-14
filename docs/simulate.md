@@ -126,8 +126,7 @@ for u in (0.4, 0.6, 0.8):
     op = sim.simulate(BoundaryConditions(u=u), x_guess=op.x)
 ```
 
-The two-argument form `SSDFSimulator(wp, bc)` with `simulate()` still works, with a `DeprecationWarning`, and
-returns the state as a flat list. It is removed in v2.0.0.
+The two-argument form `SSDFSimulator(wp, bc)` with `simulate()`, deprecated before v2.0.0, was removed in v2.0.0.
 
 ## Backends
 
