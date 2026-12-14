@@ -165,7 +165,7 @@ The maintainer (`pyproject.toml`, `maintainers`) holds the private data and deci
 **Open real-well data.**
 
 - Statistics computed from real-well data that a publisher releases openly, such as production by well, well tests or surveys, are kept outside the repo by the maintainer, with their scripts and the publishers' licences (the maintainer's decision, 2026-11-06). No value computed from real-well data, open or confidential, is published in the repo.
-- The repo may state what such an analysis shows, in words or as a comparison ("above the draft's range", "within it"), and a design value chosen with it. Cite it by its public source, as `[own analysis of BOEM's OGOR-A production]`. Figures that a publisher publishes itself, such as EIA's counts of wells by rate, are published work: cite them under Sources.
+- The repo may state what such an analysis shows, in words or as a comparison ("above the draft's range", "within it"), and a design value chosen with it. A sampling distribution's parameters fitted to such an analysis, as SMP-57's and SMP-63's, are design values (Bjarne, 2026-12-14); the analysis's own statistics, such as its percentiles, stay out. Cite it by its public source, as `[own analysis of BOEM's OGOR-A production]`. Figures that a publisher publishes itself, such as EIA's counts of wells by rate, are published work: cite them under Sources.
 
 **Sources.**
 
