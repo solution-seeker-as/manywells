@@ -11,7 +11,7 @@ bindings = "pyo3"
 
 [project]
 name = "manywells"
-version = "2.0.0"
+version = "2.1.0.dev0"
 description = "ManyWells: simulation of multiphase flow in vertical oil and gas wells"
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0 AND BSD-3-Clause"  # BSD-3-Clause: SciPy's brentq, in rust/ (NOTICE)

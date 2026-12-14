@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (towards v2.1.0)
+
+The calibration's check against real-well data (`specs/goals.md`, Release). Until it, `manywells.calibration` is provisional: a break of its API raises MINOR and is listed here with an old→new snippet (`AGENTS.md`, Releases).
+
 ## v2.0.0 (2026-12-14)
 
 v2.0.0 has `develop`'s model, the Rust core and the v2 datasets, `manywells-sol-2` and `manywells-nsol-2` (`specs/goals.md`, Release). It breaks v1.0.0's API; every break is listed here with an old→new snippet (`specs/goals.md`). The `v1.0.0` configuration (`manywells.configurations`) reproduces v1.0.0's physics, not its API.
