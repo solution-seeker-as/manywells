@@ -1762,6 +1762,7 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Needs sign-off:** yes, SMP-50's text; the choice is Bjarne's.
 - **Used by:** `specs/sampling.md`, SMP-50; `datasets/v2.py`.
 - **Ruling:** Bjarne, 2026-12-10: the third full generation will most likely be the final v2 datasets, which he checks and approves after their generation, with no further full generation; the label is final now. The release after the approval was recommended to him with it. A measurement of the Brent refinements that the Rust core's search drops without counting them (a review of `develop`, 2026-12-01) was recommended before the run and skipped at his ruling. The run waits for his go-ahead.
+- **Outcome:** generated 2026-12-10 to 11 at his go-ahead, in 25 hours, from 7314b5d with a clean tree: 10,000 wells each, from 16,238 (`sol-2`) and 13,565 (`nsol-2`) draws, with no crash. `sol-2`'s last subsea wells needed draws past its tables, which the run extended by 140 table wells and carried on (SMP-116). Every check at generation holds, and so do D-162's thresholds: 0.31% and 0.72% of the wells past the filters dropped at the limits, at most 2.4% and 7.3% in a tenth of an input, and 2.8% and 5.7% in a group. The published files hold no local path (D-167). Bjarne approved the datasets on 2026-12-14: they are the final `manywells-sol-2` and `manywells-nsol-2`.
 
 ### D-167 · No local path in a published traceback
 
