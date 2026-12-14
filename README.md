@@ -26,15 +26,20 @@ It is drawn from the simulator's own results by [`scripts/figures/main_figure.py
 ## Versions
 
 [ManyWells v1.0.0](https://github.com/solution-seeker-as/manywells/releases/tag/v1.0.0) is the version described in
-the paper and used to generate the published datasets. The code has changed since then. It now has:
+the paper and used to generate the v1 datasets. ManyWells v2.0.0 has, besides v1.0.0's model:
 
 - deviated and L-shaped wells
-- black-oil fluid properties with gas dissolved in the oil, and a real-gas model
+- black-oil fluid properties with gas dissolved in the oil, a real-gas model, and PVT tables for volatile oils and
+  gas condensates
+- Hasan et al.'s five flow regimes, and a gas–liquid surface tension that takes the water
 - friction from the pipe's roughness
-- frictional heating, a gravity term and the lift gas's temperature in the energy balance
-- a fixed-rate inflow model
+- frictional heating, a gravity term, the Joule–Thomson effect and the lift gas's temperature in the energy balance
+- lift gas injected at a valve's depth, a gas inflow by Forchheimer's law and a fixed-rate inflow model
 - a root search that returns every solution with a stability label
 - a Rust core that solves the same model faster
+- calibration of a well to its production data, provisional in v2.0.0: its API may change in a minor release until
+  it has been checked against real-well data (`specs/goals.md`, Release)
+- the v2 datasets, `manywells-sol-2` and `manywells-nsol-2`, drawn from realistic wells
 
 The API differs from v1.0.0's. The `v1.0.0` configuration (`manywells.configurations.v1_well`) reproduces v1.0.0's
 model, and a verifier (`verification/`) checks the simulator in that configuration against reference solutions
@@ -67,8 +72,8 @@ toolchain:
 ```console
 pip install git+https://github.com/solution-seeker-as/manywells.git
 ```
-This installs the `manywells` package only, not the scripts and examples. For v1.0.0, which needs Python 3.11,
-install `git+https://github.com/solution-seeker-as/manywells.git@v1.0.0`.
+This installs the `manywells` package only, not the scripts and examples. For a release, add its tag, as
+`git+https://github.com/solution-seeker-as/manywells.git@v2.0.0`; v1.0.0 needs Python 3.11.
 
 ### Simulating a well
 
@@ -106,9 +111,14 @@ df = data['train'].to_pandas()
 print(df)
 ```
 
-Each dataset has a config with the parameters each well was simulated with (`name='manywells-sol-1-config'`).
-[`docs/datasets.md`](docs/datasets.md) describes the features, and [`docs/corrigendum.md`](docs/corrigendum.md)
-lists the datasets' errata, including the samples that lie on an unstable solution.
+Each v1 dataset has a config with the parameters each well was simulated with (`name='manywells-sol-1-config'`).
+The v2 datasets, `manywells-sol-2` and `manywells-nsol-2`, have a config for each of their tables: the samples
+(`name='manywells-sol-2'`) and the wells (`-wells`), their surveys (`-geometry`) and PVT tables (`-pvt`), with the
+logs of the drawn wells (`-drawn-wells`) and of the redraws (`-redraws`).
+[`docs/datasets.md`](docs/datasets.md) describes the features, the datasheets
+[`docs/datasheet-sol-2.md`](docs/datasheet-sol-2.md) and [`docs/datasheet-nsol-2.md`](docs/datasheet-nsol-2.md)
+how the v2 datasets were made, and [`docs/corrigendum.md`](docs/corrigendum.md) the v1 datasets' errata, including
+the samples that lie on an unstable solution.
 
 ## Documentation
 

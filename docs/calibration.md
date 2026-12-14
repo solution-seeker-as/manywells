@@ -8,6 +8,9 @@ use the calibrated well:
 4. run the fit and read its result;
 5. check the calibrated well and predict with it.
 
+*`manywells.calibration` is provisional in v2.0.0: until it has been checked against real-well data, in a minor
+release after v2.0.0, its API may change in a minor release (`specs/goals.md`, Release).*
+
 [`specs/calibration.md`](../specs/calibration.md) specifies the method, and
 [`scripts/sim_examples/calibrate_well.py`](../scripts/sim_examples/calibrate_well.py) is a complete example to run.
 

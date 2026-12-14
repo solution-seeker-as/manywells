@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (towards v2.0.0)
+## v2.0.0 (2026-12-14)
 
-v2.0.0 may break any part of the API; every break is listed here with an old→new snippet (`specs/goals.md`). The `v1.0.0` configuration (`manywells.configurations`) reproduces v1.0.0's physics, not its API.
+v2.0.0 has `develop`'s model, the Rust core and the v2 datasets, `manywells-sol-2` and `manywells-nsol-2` (`specs/goals.md`, Release). It breaks v1.0.0's API; every break is listed here with an old→new snippet (`specs/goals.md`). The `v1.0.0` configuration (`manywells.configurations`) reproduces v1.0.0's physics, not its API.
 
 ### Model
 
@@ -28,6 +28,7 @@ v2.0.0 may break any part of the API; every break is listed here with an old→n
 - `manywells.calibration` calibrates a well to its production data (`specs/calibration.md`, `docs/calibration.md`): the MAP estimate of the choke coefficient, the inflow productivity, friction (`f_D` or the roughness) and the heat-transfer coefficient, any of them free, each with a physics-based log-normal prior, from rows with well-test or MPFM rates, pressures and temperatures, with missing values and whatever instruments the well has. Each row is solved for the well's operating point, on either backend (the Rust core by default). `calibration.synthetic_data` simulates a well's rows at known parameters, and the recovery tests check that the fit finds them (`specs/features/017-calibration.md`).
 - The slip law's profile parameter can be scaled towards no slip, $C_0 \to 1 + \kappa_0(C_0 - 1)$ with $\kappa_0 \ge 0$ (`SlipModel.profile_scale`, SLIP-18), and calibrated: `profile_scale` is a free parameter, with a prior centred on $C_0 = 1.1$. A holdup error then has a parameter of its own, rather than being absorbed by friction. The default, 1, leaves the model as it was (`specs/features/020-profile-scale.md`).
 - `scipy` is a declared dependency; it was installed before as scikit-learn's.
+- `manywells.calibration` is provisional in v2.0.0: its check against real-well data comes in a minor release after it, and until then a break of its API raises MINOR, not MAJOR, listed here with an old→new snippet (`specs/goals.md`, Release; `AGENTS.md`, Releases).
 
 ### Sampling and datasets
 
@@ -45,11 +46,23 @@ v2.0.0 may break any part of the API; every break is listed here with an old→n
 ### License
 
 - The code moves from CC BY-NC 4.0 to the PolyForm Noncommercial License 1.0.0 (`LICENSE`): it permits any noncommercial use, such as study and research, and use by educational institutions, public research organizations, charities and government institutions; commercial use needs a license from Solution Seeker AS. The datasets stay under CC BY-NC 4.0. Release v1.0.0 and the commits before the change stay under CC BY-NC 4.0 (`README.md`, License).
-
 - `NOTICE` holds SciPy's license notice (BSD-3-Clause) for the Rust core's `brentq`, a transcription of SciPy's `brentq.c` (`rust/src/scalar.rs`). The package's license expression is `PolyForm-Noncommercial-1.0.0 AND BSD-3-Clause`, and the source distribution and the wheels carry `LICENSE` and `NOTICE`.
+
 ### Versions
 
 - Releases follow semantic versioning, with one version number for `manywells`, the Rust core and the verifier (`specs/constitution.md`, Versions; `AGENTS.md`, Releases). `develop` is `2.0.0.dev0`. It said `1.0.0` before, so a dataset generated on `develop` before this change records a `code_version` of `1.0.0`, followed by a commit after the tag, as in `1.0.0 (v1.0.0-223-ge44bb54)`, or alone where it ran without git.
+- v2.0.0 is the first release under them. The v2 datasets record the code that generated them as `2.0.0.dev0 (v1.0.0-442-g7314b5d)`: v2.0.0's model and sampler are that commit's.
+
+### Known issues
+
+Found by a review of `develop` on 2026-12-01 and left for releases after v2.0.0 (`plans/backlog.md`):
+
+- The Rust core's root search drops a Brent refinement that fails without counting it, so a bracket whose refinement fails reads as no root (2.18). How often natural wells meet it is not measured.
+- A run's records do not identify its PVT tables by content, and its code record is a commit and a dirty flag (2.19, 2.20). The v2 datasets were generated from a clean tree, and their tables were checked against their SHA-256 by hand.
+- SMP-63's overpressure floor can let a well's initial pressure pass 950 bar just below the cap (1.16). No well of the v2 datasets does.
+- `PVTTableSet.write_csv` keeps the first table's columns only, so a set whose tables hold different optional columns does not round-trip (1.17).
+- The Joule–Thomson factor outside its domain, $Z + r Z_r \le 0$, is NaN in the Rust core and unguarded in Python (1.18).
+- Calibration, for its minor release: infinite observations and noise values are accepted (1.19), CAL-2's advice on the bottomhole temperature does not hold with lift-gas mixing at the bottomhole (1.20), and the coordinates of the MAP estimate are not stated (1.21).
 
 ### API breaks
 

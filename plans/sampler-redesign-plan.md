@@ -79,7 +79,8 @@
 - **Features 023 and 024, 2026-12-09 to 10** (PRs #64, #65): the gas–water surface tension and Hasan et al.'s slip blends with the large-pipe factor, both in `v2.0.0`. The generator's pilot of 400 `sol-2` and 300 `nsol-2` wells with both, D-164 and D-165 holds D-162's thresholds (`specs/features/024-slip-blends.md`, Measurements); its code is `develop`'s at `083b937`.
 - **The final full generation, 2026-12-10** (branch `beta3-setup`; D-166, D-167): at Bjarne's ask the third full generation takes the final names, `manywells-sol-2` and `manywells-nsol-2`, as a candidate that he approves after its generation, with no further full generation; the well logs' tracebacks publish no local path. The run, from the second beta's tables, which the unchanged draws make the same, took 25 hours, 2026-12-10 to 11, from 16,238 and 13,565 draws. Every check at generation holds, and so do D-162's thresholds: 0.31% and 0.72% of the wells past the filters dropped at the limits, at most 2.4% and 7.3% in a tenth of an input, and 2.8% and 5.7% in a group. No well crashed, and the published files hold no local path. Bjarne approved the datasets on 2026-12-14.
   - The datasheets filled from the final run, 2026-12-14 (D-149; `plans/sampler-redesign/final-generation.md`): every check holds, and 5000 rows of each dataset re-solve to the bit.
-  - Next: the sign-offs; v2.0.0, then the datasets' publication.
+  - v2.0.0's release prepared, 2026-12-14 (branch `release-2.0.0`): the v2 procedure's text and the decision log's missing rulings for Bjarne's sign-off, calibration provisional until its check against real-well data in a minor release.
+  - Next: Bjarne's sign-off, the tag, then the datasets' publication.
 
 This plan replaces v1's sampling procedure for the v2 datasets (`specs/goals.md`, limitation 5: unrealistic sampled wells). It ends with:
 

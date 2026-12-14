@@ -1,6 +1,6 @@
 # ManyWells v2 goals
 
-*2026-09-30, revised the same day (lean verification), 2026-10-01 (the port of `develop`'s model to the Rust core moves into the plan; signed off by Bjarne) 2026-10-29 (v2.0's model scope, decided by Bjarne), 2026-10-30 (the v2 datasets and their wells, decided by Bjarne in the sampler redesign's interview), 2026-11-02 (the samples are operating points, and redraws are logged, decided by Bjarne) 2026-11-06 (the logs in a companion file, and v2.0's model named, decided by Bjarne at the redesign's checkpoint) and 2026-12-09 (the license, decided by Bjarne). Owner: Bjarne Grimstad. Status: decided.*
+*2026-09-30, revised the same day (lean verification), 2026-10-01 (the port of `develop`'s model to the Rust core moves into the plan; signed off by Bjarne) 2026-10-29 (v2.0's model scope, decided by Bjarne), 2026-10-30 (the v2 datasets and their wells, decided by Bjarne in the sampler redesign's interview), 2026-11-02 (the samples are operating points, and redraws are logged, decided by Bjarne) 2026-11-06 (the logs in a companion file, and v2.0's model named, decided by Bjarne at the redesign's checkpoint) 2026-12-09 (the license, decided by Bjarne) and 2026-12-14 (v2.0.0 before the calibration's check against real-well data, decided by Bjarne). Owner: Bjarne Grimstad. Status: decided.*
 
 This file records the goals of the v2 foundation plan (`plans/manywells-v2-plan.md`) and the direction for v2 that the plan prepares for. The v2 direction can be revised after the plan; any change needs Bjarne's sign-off. Terms such as *verifier*, *reference root set* and *v1-compatibility configuration* are defined in the plan.
 
@@ -46,7 +46,7 @@ The new flow-regime model comes after the plan; it is `specs/features/019-five-f
   - **`closed_loop/`** was retired on 2026-10-01 (it remains in v1.0.0); closed loop can return in a later version.
   - **Calibration** must work with the Rust core; its spec decides how.
 - **Distribution.** Prebuilt wheels on PyPI, so `pip install manywells` needs no Rust toolchain.
-- **Release.** Besides the model and the Rust core, v2.0.0 needs calibration, checked privately against real-well data, and new datasets. There is no closed-loop dataset. Whether there is a new paper is open.
+- **Release.** v2.0.0 has the model, the Rust core and the new datasets (Bjarne, 2026-12-14). Calibration is in it as provisional: its check against real-well data, made privately, and the accuracy bound of that check come in a minor release after it, and until that release a change to `manywells.calibration` may break its API without a major one (`AGENTS.md`, Releases). There is no closed-loop dataset. Whether there is a new paper is open.
 
 ## Compatibility
 
@@ -80,5 +80,6 @@ The new flow-regime model comes after the plan; it is `specs/features/019-five-f
 | v2.0's model scope | this file, Direction for v2 (2026-10-29) |
 | v2 datasets: which, their size, their tables, the operating point only | this file, Compatibility (2026-10-30, 2026-11-02, 2026-11-06) |
 | v2 datasets' columns, filters and redraws | `specs/sampling.md` (the filters and redraws, SMP-102 to SMP-110) and, once R11 has written it, `docs/datasets.md` (the schema); until then `plans/sampler-redesign/datasets-draft.md` |
-| Accuracy bound for the real-well check; wheel platforms | v2.0.0 release work |
+| Accuracy bound for the real-well check | the calibration's minor release after v2.0.0 (Bjarne, 2026-12-14) |
+| Wheel platforms | v2.0.0 release work |
 | License | `specs/constitution.md`, Conventions (2026-12-09): the PolyForm Noncommercial License 1.0.0 for the code, CC BY-NC 4.0 for the datasets |

@@ -8,7 +8,8 @@ Bjarne Grimstad, bjarne.grimstad@solutionseeker.no
 
 Calibration of a well to its production data (specs/calibration.md): the MAP estimate of a few free parameters
 (the choke coefficient, the inflow productivity, friction and heat transfer), each with a physics-based prior, from
-the rows a well's instruments give, with missing values.
+the rows a well's instruments give, with missing values. Provisional in v2.0.0: until it has been checked against
+real-well data, in a minor release, its API may change in a minor release (specs/goals.md, Release).
 
     from manywells.calibration import CalibrationData, calibrate
     result = calibrate(wp, CalibrationData(df), bc, free=['K_c', 'w_l_max', 'roughness', 'h'])

@@ -118,6 +118,8 @@ The version (constitution, Versions) is set in `pyproject.toml`, `verification/p
 - **MINOR** for new API, a model option, a configuration or a changed default, whose change of results goes in the CHANGELOG;
 - **PATCH** for anything else.
 
+`manywells.calibration` is provisional in v2.0.0 (`specs/goals.md`, Release): until the minor release that checks it against real-well data, a break of its API raises MINOR, not MAJOR, and the CHANGELOG lists it with an old→new snippet.
+
 Between releases, `develop` carries the next version with `.dev0`; the change that first breaks the API raises it to the next major one. Tag a release with an annotated tag, `git tag -a vX.Y.Z`: `datasets.io.code_version` reads only annotated tags.
 
 ## Done means

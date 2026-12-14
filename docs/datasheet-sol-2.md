@@ -1,6 +1,6 @@
 # Datasheet for `manywells-sol-2`
 
-*Draft, 2026-11-11, with the final full generation's numbers of 2026-12-14 (Step R11 of `plans/sampler-redesign-plan.md`; D-94, D-149). Release documentation, for Bjarne's sign-off. `[maintainer: …]` marks a fact for the maintainer to give.*
+*Written 2026-11-11 and filled with the final full generation's numbers on 2026-12-14 (Step R11 of `plans/sampler-redesign-plan.md`; D-94, D-149); released with v2.0.0. `[maintainer: …]` marks a fact for the maintainer to give before the dataset is published.*
 
 *A full generation before the final one is a beta (SMP-50): `manywells-sol-2-beta1` was the first, `manywells-sol-2-beta2` the second, and the third, `manywells-sol-2`, is the final dataset, which Bjarne approved on 2026-12-14 (D-166). Since the first, the procedure has taken a choke sized to the well's rate (SMP-77) and a start hurdle (SMP-102), both working assumptions of which Bjarne has taken two values (D-150 to D-153), and his rulings on the first beta's analysis (D-158 to D-162); since the second, the `v2.0.0` configuration has taken the gas–water surface tension and the slip blends (features 023 and 024), and the erosional cap a $C$ of 250 (D-165). Its numbers are the final run's, measured in `plans/sampler-redesign/final-generation.md`; the first beta's are in `plans/sampler-redesign/beta1-analysis.md`, section 11.*
 
@@ -115,7 +115,7 @@ Nothing else drops a well or a sample: v1's filters (SMP-28) do not apply, and a
 
 **How will it be distributed?** On Hugging Face, in the repository `solution-seeker-as/manywells`, as parquet files under `v2/` with a config for each table and the unchanged v1 datasets next to them (D-86). The samples will load with `datasets.load_dataset('solution-seeker-as/manywells', name='manywells-sol-2')`. This datasheet goes on the dataset card. [maintainer: a DOI, if one is minted]
 
-**When will it be distributed?** After the maintainer has validated and checked it (`plans/sampler-redesign-plan.md`, Step R11). [maintainer: the release date]
+**When will it be distributed?** With ManyWells v2.0.0, after the maintainer checked and approved it on 2026-12-14 (D-166). [maintainer: the release date]
 
 **Under what license?** CC BY-NC 4.0, as the v1 datasets (`README.md`, License). The code is under the PolyForm Noncommercial License 1.0.0. [maintainer: how to cite the v2 datasets]
 
