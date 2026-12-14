@@ -36,14 +36,14 @@ import pandas as pd
 
 folder = 'manywells-sol-2'  # the dataset's folder, or 'manywells-nsol-2'
 samples = pd.read_parquet(f'{folder}/samples.parquet')  # one row per sample
-wells = pd.read_parquet(f'{folder}/wells.parquet')      # one row per well
+wells = pd.read_parquet(f'{folder}/wells.parquet')  # one row per well
 
 # Each sample with some of its well's labels
 labels = ['ID', 'split', 'coverage_tail', 'well_type', 'fluid_class', 'lift']
 df = samples.merge(wells[labels], on='ID')
 
 train = df[df['split'] == 'train']  # the samples of 80% of the wells
-test = df[df['split'] == 'test']    # the samples of the other 20%
+test = df[df['split'] == 'test']  # the samples of the other 20%
 ```
 
 The examples of this guide use `folder` as set here.
@@ -512,9 +512,11 @@ Together, `samples` and `redraws` hold every draw of the kept wells, so you can 
 **Select wells by label.** For example, the realistic gas-lifted oil wells:
 
 ```python
-keep = wells[(wells['coverage_tail'] == 'core')
-             & wells['fluid_class'].isin(['black_oil', 'volatile_oil'])
-             & (wells['lift'] == 'gas_lift')]
+keep = wells[
+    (wells['coverage_tail'] == 'core')
+    & wells['fluid_class'].isin(['black_oil', 'volatile_oil'])
+    & (wells['lift'] == 'gas_lift')
+]
 subset = samples[samples['ID'].isin(keep['ID'])]
 ```
 
@@ -534,10 +536,10 @@ Do not read the whole `pvt` table unless you need it: nsol-2's has 11.6 million 
 
 ```python
 nsol = pd.read_parquet('manywells-nsol-2/samples.parquet')
-operating = nsol[nsol['TEST'].isna()]              # 160 per well, evenly spaced in time
-tests = nsol[nsol['TEST'].notna()]                 # 40 per well: 8 tests of 5 samples
+operating = nsol[nsol['TEST'].isna()]  # 160 per well, evenly spaced in time
+tests = nsol[nsol['TEST'].notna()]  # 40 per well: 8 tests of 5 samples
 choke_tests = nsol[nsol['SWEEP'] == 'choke']
-days = 7 * nsol['WEEKS']                           # days since the well's first production
+days = 7 * nsol['WEEKS']  # days since the well's first production
 ```
 
 **Which columns are inputs?** That depends on the task:
@@ -587,9 +589,9 @@ if well['pvt_model'] == 'table':
 features = resolve_sample(well, sample, survey, pvt)  # The operating point again: PBH, PWH, ..., FRWH
 assert abs(features['PWH'] - sample['PWH']) < 1e-6 * sample['PWH']
 
-wp, bc = sample_case(well, sample, survey, pvt)       # The simulator's inputs for this sample
+wp, bc = sample_case(well, sample, survey, pvt)  # The simulator's inputs for this sample
 sim = SSDFSimulator(wp, backend='rust')
-profile = sim.solution_as_df(sim.simulate(bc))        # Pressure, temperature, velocities, ... along the well
+profile = sim.solution_as_df(sim.simulate(bc))  # Pressure, temperature, velocities, ... along the well
 
 fully_open = sim.simulate(dataclasses.replace(bc, u=1.0))  # The same well with a fully open choke
 print('PWH:', sample['PWH'], '->', fully_open.state[-1, 0])
