@@ -98,3 +98,10 @@ The repository was reformatted in one commit, which `.git-blame-ignore-revs` lis
 runs `ruff check` and `ruff format --check`. The `test` job
 runs `uv run pytest` on Python 3.11 to 3.14. The `verify` job runs the Rust core's cargo tests and then the
 verifier on v1.0.0's own solutions and on `develop`'s candidates with each backend (`AGENTS.md`, The verifier).
+
+`.github/workflows/wheels.yml` builds the wheels and the source distribution that PyPI publishes (`specs/goals.md`,
+Distribution): one abi3 wheel per platform, for Linux x86_64 and aarch64, macOS on Apple silicon and Windows x86_64.
+It installs each wheel in a clean environment with Python 3.11 and 3.14 and runs `.github/scripts/wheel_smoke_test.py`,
+which solves one well with both backends. It runs on a pull request that changes the packaging, and by hand for a
+release: from the default branch, with the release's tag, and `publish` set to `testpypi` and then `pypi`. Each
+upload waits for approval in its GitHub environment, and PyPI takes it from this workflow only (trusted publishing).
