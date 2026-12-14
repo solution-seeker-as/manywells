@@ -39,7 +39,7 @@ from scipy.stats import ks_2samp
 from manywells.datasets.v2 import FEATURES, _sample_features, sample_case
 from manywells.sampling.v2 import generate
 from manywells.simulator import SSDFSimulator
-from manywells.units import CF_BAR, CF_PSI, CF_RS
+from manywells.units import CF_BAR, CF_PSI, CF_RS, STD_GRAVITY
 
 pa.set_cpu_count(2)  # pyarrow's pools would otherwise start a thread per core, which the address-space cap refuses
 pa.set_io_thread_count(2)
@@ -401,8 +401,11 @@ def report(gen):
             f' by number {dd["n_dead_dates"].value_counts().sort_index().to_dict()};'
             f' drawn wells with one {share(int((dw["n_dead_dates"] > 0).sum()), len(dw))}'
         )
+        # no_natural_flow is also the producibility filter's, for a natural oil that cannot flow at its start (SMP-103)
+        nn = acc['lift_start_rule'] == 'no_natural_flow'
         print(
-            f'  kept wells whose lift a dead date started (no_natural_flow): {share(int((acc["lift_start_rule"] == "no_natural_flow").sum()), len(acc))}'
+            f'  kept wells whose lift a dead date started (no_natural_flow, with a dead date): {share(int((nn & (acc["n_dead_dates"] > 0)).sum()), len(acc))};'
+            f' lifted from the start by the filter: {int((nn & (acc["n_dead_dates"] == 0)).sum())}'
         )
         print(
             f'  kept wells whose life a dead date cut (T_end < T_scan): {share(int((cut > 1e-12).sum()), len(acc))}; the share cut: {quantiles(cut[cut > 1e-12])}'
@@ -530,8 +533,9 @@ def _value(v):
 
 
 def _points(wp, op) -> list:
-    """Each correlation's inputs at the grid points of an operating point (validity_ranges.point_rows), and the
-    mixture's velocity and no-slip density for the erosional check."""
+    """Each correlation's inputs at the grid points of an operating point (validity_ranges.point_rows), the pipe's
+    diameter in Laplace lengths at the slug and churn points (SLIP-22, NaN elsewhere), and the mixture's velocity and
+    no-slip density for the erosional check."""
     fl, geo = wp.fluid, wp.geometry
     ppc, tpc = fl.pseudo_critical
     cos = np.asarray(geo.cos_incl)
@@ -542,6 +546,8 @@ def _points(wp, op) -> list:
         mu_m = float(fl.mixture_viscosity(p, T, alpha, rho_g, rho_l, v_g, v_l))
         v_sg, v_sl = alpha * v_g, (1 - alpha) * v_l
         rho_ns = (v_sg * rho_g + v_sl * rho_l) / (v_sg + v_sl)
+        sigma = float(fl.surface_tension(p, T, rho_l))  # PVT-MIX-11 in v2.0.0
+        d_star = geo.D * math.sqrt(STD_GRAVITY * (rho_l - rho_g) / sigma)
         rows.append(
             dict(
                 i=i,
@@ -556,6 +562,7 @@ def _points(wp, op) -> list:
                 rs=float(fl.rs(p, T)),
                 Re=rho_m * abs(v_m) * geo.D / mu_m,
                 C_e=(v_sg + v_sl) * math.sqrt(rho_ns) / 1.22,  # API RP 14E's C at the point, SI form
+                d_star_sc=d_star if op.flow_regime[i] in ('slug', 'churn') else math.nan,
                 regime=op.flow_regime[i],
             )
         )
@@ -719,6 +726,7 @@ RANGES = [
     ('Chen', 'Re', 'points', 4000, 4e8, 'all'),
     ('Chen', 'eps_D', 'cases', 5e-7, 0.05, 'all'),
     ('Forchheimer, pressure squared', 'p_r', 'cases', None, 2000 / PSI_PER_BAR, 'forchheimer'),
+    ('Bhagwat and Ghajar, large-pipe factor', 'd_star_sc', 'points', None, 101, 'all'),  # validity.md, note 14
 ]
 
 
