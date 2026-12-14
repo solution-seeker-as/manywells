@@ -32,6 +32,53 @@ $v_{\infty b}$ 3.2 times too low. A check against a correlation for light oils a
 parachor) or a PVT table's `sigma` column would settle it, after the validity row is brought to the
 v2 sampler's range.
 
+### 1.16 SMP-63's overpressure floor lets the initial pressure pass its cap
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* SMP-63 floors the
+overpressure's $\lambda_{max}$ at 0.001, while the cap $(950 - p_h)/(p_{lith} - p_h)$ can be smaller and
+positive just below 950 bar, so $p_i$ can pass 950 bar with `p_i_cap_binds` set (a core subsea draw at
+$z$ = 6500 m, $\rho_w$ = 1100 kg/m³ and $p_h$ = 949.9 bar gives 950.56 bar). `draws._pressure` follows
+the spec, so the fix is a rule's. No well of the final datasets passes 950 bar: the largest $p_i$ is
+949.9 bar, of the kept and the drawn wells.
+
+### 1.17 `PVTTableSet.write_csv` keeps the first table's columns only
+
+**[any time]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* A set whose tables hold
+different optional columns, which the constructor and PVT-TAB-7 allow, does not round-trip: a column
+that only a later table has is dropped, and one that only the first has makes the file unreadable
+(`mu_o must be finite at every node`). The fix writes each GOR's absent columns or refuses the export;
+a change to the table format needs sign-off. The v2 sampler's tables hold the same columns at every GOR.
+
+### 1.18 The Joule–Thomson factor's domain differs between the backends
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* PVT-GAS-10 defines the factor
+where $Z + r Z_r > 0$. The Rust core returns NaN outside it; Python evaluates the quotient unguarded (at
+$r$ = 0.3, $t$ = 0.7 it returns −6.76). The CasADi temperature bound protects warm wells only. A
+guard in the CasADi form, or a refusal in both backends, needs the solver comparisons again.
+
+### 1.19 Calibration accepts infinite observations and noise
+
+**[any time]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* `Noise` and `CalibrationData` test
+positivity and missing values, so `Noise(PBH=inf)` silently drops that observation's weight, and an
+infinite observation gives a non-finite residual. Require finite values where a value is given, with
+NaN only where the missing-data contract allows it. For the calibration's minor release.
+
+### 1.20 CAL-2's bottomhole temperature and lift-gas mixing
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* CAL-2 leaves TBH out because no
+free parameter affects it, and advises a measured TBH as $T_r$. With bottomhole injection, lift-gas
+mixing (THM-5) and $T_{lg} \ne T_r$, the reservoir rate weights TBH, and it depends on the fitted
+inflow: doubling `w_l_max` moves TBH by 0.25 K in a synthetic case. Restrict the advice to THM-3, or
+explain the mixing. For the calibration's minor release.
+
+### 1.21 The coordinates of the calibration's MAP estimate
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* CAL-5's prior is log-normal in
+$\theta$, while CAL-10's objective penalises $z^2/2$ in standardised log coordinates, so the estimate is
+the posterior mode in log coordinates, not in $\theta$ (for a flat likelihood, the prior's median $m$,
+not $m\thinspace e^{-s^2}$). Say which is meant, and keep the docs to it. For the calibration's minor
+release.
+
 ## 2. Robustness and API quality
 
 ### 2.9 The root searches miss roots the other backend finds
@@ -136,6 +183,31 @@ backends, with rejected sign changes in 64 scans. A continuous $R(p_0)$ cannot d
 (`plans/sampler-redesign/decisions.md`, D-53), so a root is missed or $R$ is discontinuous. 1 of 100
 `nsol-2` wells. The sampler redesign looks at it in R9, next to feature 022's measurements of $R(p_0)$
 in gas wells, since R11 counts an unstable-only root set as a solver failure.
+
+### 2.18 A failed Brent refinement reads as no root
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* `shoot.rs` keeps the `Ok`
+results of `brentq` only, so a bracket whose refinement fails is neither a root nor a rejection, and an
+empty root set without rejections is `no_operating_point` (`no_root`) to the sampler (SMP-104). A
+forced failure turned a test well's one root into none. How often natural wells hit it is not measured:
+the measurement was recommended before the final generation and skipped at Bjarne's ruling (D-166).
+Count the unresolved brackets, then measure on the verifier and on sampled attempts.
+
+### 2.19 A run's records do not identify its PVT tables by content
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* The run's settings name the
+tables' folder, not their contents, and assembly reads the CSV files again, so a changed table with the
+same draws and GOR axes passes `_check_settings` and the assembly. The final generation's tables were
+checked by hand against their SHA-256 before and after the run. Record each table's digest with the
+cached results and check it on resume and assembly; a new record needs sign-off.
+
+### 2.20 A run's code record is a commit and a dirty flag
+
+**[needs sign-off]** *From a review of `develop` on 2026-12-01; logged at v2.0.0's release (Bjarne, 2026-12-14).* `code_record` gives the
+commit and whether the tree had changes, not what they were, so two edits on the same commit share a
+record and a resumed run takes the other's cached chunks. A dataset to publish is written from a clean
+tree (SMP-110), as the final datasets were. Record a digest of the changes, or refuse to resume a run
+with them.
 
 ## 4. Performance and architecture
 

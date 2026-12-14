@@ -61,7 +61,7 @@ The WEEKS feature is only present in non-stationary datasets.
 
 ## v2 datasets: `manywells-sol-2` and `manywells-nsol-2`
 
-*Draft, 2026-11-11 (Step R11 of `plans/sampler-redesign-plan.md`). The schema needs Bjarne's sign-off: D-85 to D-94 are ruled, and R10's D-122 to D-126, which this section follows, await their rulings (`plans/sampler-redesign/decisions.md`). The v2 datasets are not published yet. The v1 datasets and the text above are unchanged.*
+*Written 2026-11-11 (Step R11 of `plans/sampler-redesign-plan.md`) and released with v2.0.0. The schema rests on D-85 to D-94, D-122 to D-126, D-133, D-152 and D-157 (`plans/sampler-redesign/decisions.md`), which Bjarne signed off at the release. The v2 datasets are published with v2.0.0, next to the v1 datasets on Hugging Face (D-86). The v1 datasets and the text above are unchanged.*
 
 *A full generation before the final one is a beta (SMP-50, D-149). The first beta's datasets are `manywells-sol-2-beta1` and `manywells-nsol-2-beta1`, with `release` `beta1` in their `metadata.json`. The second beta's carry `beta2` (D-153). The code now generates the final datasets' plain names, `manywells-sol-2` and `manywells-nsol-2`, with `release` null and the second beta's schema: the third full generation generated them, and Bjarne approved them on 2026-12-14 (D-166). This section describes the datasets that the code generates as it stands: against the first beta's, their `wells` add the columns `design_rate_oe`, `choke_dp_share` and `fluid_redraws`, their beans are sized to the wells' rates (SMP-77), and their logs add the reasons `below_start_hurdle` (SMP-102) and `no_fluid_of_class` (SMP-115); these are working assumptions, of which Bjarne has taken two values (D-150 to D-153), and the implementation of his rulings on the first beta's analysis (D-158 to D-162).*
 
@@ -75,6 +75,7 @@ The v2 datasets are new datasets with a schema of their own (`specs/goals.md`, C
 | Model | the `v2.0.0` configuration with 100 cells, solved by the Rust core | the same |
 | Procedure | `specs/sampling.md`, SMP-50 to SMP-117 | the same |
 | Datasheet | [`datasheet-sol-2.md`](datasheet-sol-2.md) | [`datasheet-nsol-2.md`](datasheet-nsol-2.md) |
+| User guide | [`user-guide-v2.md`](user-guide-v2.md): the files, every column in plain words, units and pitfalls | the same |
 
 Every sample is an operating point, the stable root (SOL-4, SOL-6); unstable roots are not published. A draw without an operating point is redrawn, and the redraw is logged (SMP-104, SMP-105). `scripts/data_generation/v2/generate_dataset.py` makes a dataset end to end with `manywells.sampling.v2`: the table fluids' build, the run over the wells in resumable chunks, and the assembly of the files.
 

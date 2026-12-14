@@ -954,7 +954,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Besides the six places, the port found these: a platform well's deep-water number and an onshore well's water depth (`depth`); the survey, whose count of numbers varied by family, by whether the shape fitted and by the count of redraws, now six numbers per survey and all 20 surveys' numbers for every well (`geometry`); a core well's tail pressure downstream of the choke (`separator`); a gas class's saturation numbers and a black oil's initial-GOR number (`fluid`); the tail's $r_p$ and WLR, an oil's $k_g/k_o$ blend and a gas class's WGR and $c_k$ (`stage`); a natural well's lift design (`lift`); a core well's tail $h$ (`heat`); and one draw whose count varied with the seed, numpy's Dirichlet of a table fluid's composition weights, now three exponential draws over their sum, one number each. The life's blocks (`evolution`, `date`) and the samples' (`sample`, `controls`, `redraw`) were clean: their counts are fixed by the slots alone. Over 3000 wells, 1500 lives and 400 plans of seed 2026, every key's distribution before and after, core and tail apart, moves within sampling noise: the largest two-sample Kolmogorov statistic $\sqrt{nm/(n + m)}\thinspace D$ is 1.42 (the condensates' $c_k$, 358 core wells), 2 of 303 comparisons lie above the 5% level of 1.36 and none above the 0.1% level of 1.95, and the largest change of a share is 2.1 standard errors. The table fluid of the NeqSim test's well moves with its weights: its bubble point from 274.0 to 270.6 bar.
 - **Needs sign-off:** no; it carries out a ruled note.
 - **Used by:** `specs/sampling.md`, SMP-51; `sampling/v2/draws.py`, `survey.py`, `_distributions.py` (`unused`) and `table_build.py` (the composition's weights); `life.py` and `samples.py` needed no change; tests that every block takes the same numbers for every well and that a branch's constant moves no later draw.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-109 · The initial pressure stops at 950 bar where the hydrostatic pressure alone passes it
 
@@ -966,7 +966,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): in the package after D-108, 5 of 100,000 wells (seed 2026) have $p_h > 950$ bar, 4 tail subsea and 1 tail platform well; 4 of them had $p_i$ above 950 bar, up to 974.5 bar, and one had been drawn underpressured at 903 bar, which the rule raises to 950 bar. No other draw moves.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-63; `sampling/v2/draws.py` (`_pressure`); the bound's test, now a plain test.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166). A review of `develop` (2026-12-01) found that SMP-63's floor on the overpressure lets $p_i$ pass 950 bar just below the cap; no well of the final datasets does (the largest $p_i$ is 949.9 bar), and the rule's fix is in `plans/backlog.md`.
 
 ### D-110 · Water depths: subsea wells log-uniform, fewer deep-water dry trees, a lower shelf floor
 
@@ -978,7 +978,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). The tail's platform draw starts at 5 m as well, $\text{LogU}(5, 2000)$ m in place of $\text{LogU}(15, 2000)$ m, so that the tail still spans the core (SMP-53). Over 100,000 wells of seed 2026, before and after (5th / 25th / 50th / 75th / 95th percentiles): the core subsea wells' $d_w$ 114 / 214 / 360 / 609 / 1297 m becomes 96 / 195 / 489 / 1214 / 2512 m, with 30.4% of them in 1000 m or more (9.5% before) and 11.2% in 2000 m or more (1.2%); their $T_s$ 274.6 / 279.6 / 287.6 K becomes 273.3 / 278.4 / 288.3 K (5th / 50th / 95th), $T_r$'s median 349 K becomes 346 K, the flowline's $\Delta p_\text{fl}$ 17 / 36 / 85 bar becomes 16 / 42 / 147 bar, and $p_{s,\text{nom}}$ 32 / 62 / 118 bar becomes 32 / 71 / 176 bar, at its cap of 250 bar in 0.14% of them (none before). The core platforms' deep-water share falls from 0.150 to 0.100, and 0.2% of them stand in less than 15 m; the tail platforms' median $d_w$ falls from 176 to 102 m. Wells whose hydrostatic pressure passes 950 bar (D-109) rise from 5 to 8 in 100,000.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-58; `sampling/v2/draws.py` (`_depth`, `_P_DEEP_TREE`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-111 · S wells hold at 20° to 60° and run on for longer; a drain's tangent may be absent
 
@@ -990,7 +990,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Over 100,000 wells of seed 2026, before and after (5th / 25th / 50th / 75th / 95th percentiles): the S wells' hold 16.5 / 22.2 / 29.5 / 37.3 / 43.5° becomes 21.7 / 28.7 / 38.3 / 49.1 / 57.9°, their end section 115 / 171 / 246 / 320 / 384 m becomes 151 / 328 / 562 / 792 / 1060 m, their MD over TVD 1.016 / 1.060 / 1.165 (5th / 50th / 95th) becomes 1.028 / 1.098 / 1.273, and the drains' tangent 63 / 176 / 288 m becomes 15 / 151 / 285 m. The S wells redrawn at least once rise from 2.4% to 6.6% (redraws per S well from 0.05 to 0.22), and 20 S wells fall back to vertical after 20 redraws, 0.24% of the S wells, where none did before: most are shallow, about 650 m below the mudline, where even a hold of 20° with the least end section no longer fits, and a few very deep ones pass the MD limit. The drains' redraws do not change (0.4%). On 40,000 of the surveys drawn after the change, none passes 75° or 9342 m of MD, and no hold is shorter than its least TVD.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-60; `sampling/v2/survey.py` (`_S_HOLD`, `_S_END`, `_S_END_SHARE`, `_HEEL_TANGENT`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-112 · Subsea separator temperatures up to 340 K
 
@@ -1002,7 +1002,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Over 30,000 wells of seed 2026, before and after (5th / 25th / 50th / 75th / 95th percentiles): the subsea wells' $T_\text{sep}$ 291 / 298 / 305 / 313 / 318 K becomes 292 / 303 / 315 / 328 / 337 K; their black oils' initial GOR rises by 0.0 / 0.3 / 1.3 / 2.5 / 4.1%, and those whose saturation pressure is lowered to the black oils' GOR limit rise from 17.5% to 18.4% of them. The platform and onshore ranges are classed as data, thinly, as the triage proposes.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-66; `sampling/v2/draws.py` (`_separator`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-113 · A slanted well's productivity from Cinco-Ley's slant skin
 
@@ -1014,7 +1014,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). The fit gives −0.126, −0.526, −1.211, −2.191 and −3.470 at 15° to 75° for $h_D$ = 100, within 3.0% of Table 5-1 (a test). **The safeguard:** a floor of 2 on $A + s + s_\theta$, the simpler of the two at the same share: over 62,435 slanted wells of 100,000 (seed 2026) it binds in 201, 0.32%, of which 193 are at 60° to 75° (1.6% of that band) and 8 at 20° to 60°; the largest gain it leaves is 3.2. A cap of 2 on the gain would bind in 0.86%, cutting into the band's 95th percentile. Over 3000 drawn wells, the factor $f$ on a slanted well's index before and after (5th / 50th / 95th percentiles): below 20°, 1.00 / 1.01 / 1.03 becomes 1.00 / 1.00 / 1.02; from 20° to 60°, 1.04 / 1.12 / 1.37 becomes 1.01 / 1.04 / 1.20; from 60° to 75°, 1.43 / 1.60 / 1.91 becomes 1.11 / 1.28 / 1.88. An oil's $J$ after over before is 0.98 / 0.99 / 1.00, 0.82 / 0.94 / 0.99 and 0.68 / 0.79 / 1.07 in the three bands. A gas well's $D$ falls with the perforated length along the well, by 0.96, 0.71 and 0.19 at the median of the bands, so its open flow changes less: 0.98 / 1.00 / 1.01, 0.86 / 0.98 / 1.13 and 0.72 / 0.96 / 1.55. Vertical wells do not change.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-71, SMP-72, SMP-73; `sampling/v2/reservoir.py` (`slant_skin`), `draws.py` (`_inflow`, `_on_geometry`, `_SLANT_FLOOR`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-114 · The lift gas arrives at the valve between the ambient and the reservoir temperature
 
@@ -1026,7 +1026,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). The draw is stored as `psi_lg` in place of `phi_lg`, and `T_lg_below_ambient`, the amount below the ambient, is removed, since the gas is no longer below it; `datasets-draft.md`'s column follows. Over the 964 lifted wells of 3000 (seed 2026), before and after (5th / 25th / 50th / 75th / 95th percentiles): $T_{lg} - T_a(H)$ −20.2 / −11.3 / −6.7 / −3.0 / −0.6 K becomes 0.1 / 0.6 / 1.8 / 8.2 / 28.0 K, small at the median because most valves lie near the packer, where the ambient is near $T_r$; $T_{lg}$ 296 / 311 / 325 / 340 / 376 K becomes 303 / 323 / 339 / 359 / 399 K; and $T_r - T_{lg}$ is at least 0.19 K, so $T_{lg} \le T_r$ in every well.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-79; `sampling/v2/draws.py` (`_lift`, `_PSI_LG`), `life.py` (`_LIFT_KEYS`); `datasets-draft.md`, the lift design's columns.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-115 · The pressure's exponent over a life: 0.7 to 2.3
 
@@ -1038,7 +1038,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). `plans/evidence/pressure_exponent.py` fits $\gamma$ to each drawn core black oil under depletion, from its life's start $r_0 p_i$ to its end $r_1 p_i$: Muskat's equation with Fig. 9.16's $k_g/k_o$ below the bubble point, and above it the oil's expansion by Vazquez and Beggs's (1980) compressibility, the model's $B_o$ being constant there. Over 1281 such oils of 10,000 wells (seed 2026), $\gamma$ is 0.69 / 0.95 / 2.29 (5th / 50th / 95th percentiles): 0.64 / 0.83 / 0.98 for oils saturated at discovery, 0.70 / 1.02 / 2.72 for undersaturated ones, and 0.78 / 1.17 / 3.55 where the life starts above the bubble point; 400 oils of another seed give 0.69 / 0.94 / 2.20. The computed range differs from 0.7 to 1.5, so the rule takes 0.7 to 2.3. Two sensitivities: with the pore space's and connate water's expansion at typical values (own assumptions) the 95th percentile is 1.97; with the tail's $k_g/k_o$ blend at $w$ = 0.5 the path is 0.48 / 0.65 / 1.81. **Unsure:** a uniform draw over the 5th to 95th percentiles has its median at 1.5 where the material balance's is 0.95, so the realism above does not follow at the median: over 1500 lives, the core depletion oils' $\gamma$ 1.07 / 1.47 / 1.95 becomes 0.81 / 1.45 / 2.22, their $p_r/p_i$ at half the life 0.208 / 0.298 / 0.404 becomes 0.203 / 0.305 / 0.449, and the share of the pressure's fall still to come at half the life 0.032 / 0.103 / 0.244 becomes 0.020 / 0.111 / 0.306; the supported wells' paths spread the same way. A draw closer to the material balance, or its own $p_r(F)$ per well, would follow the oils better; that is for Bjarne's ruling.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-85; `sampling/v2/life.py` (`_GAMMA`); `plans/evidence/pressure_exponent.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-116 · The separator's steps may come from a tenth of the life
 
@@ -1050,7 +1050,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Over 1500 lives of seed 2026, before and after (5th / 25th / 50th / 75th / 95th percentiles): the first step's date over the life span 0.27 / 0.33 / 0.44 / 0.56 / 0.74 becomes 0.12 / 0.20 / 0.33 / 0.49 / 0.70, the second's 0.38 / 0.56 / 0.71 / 0.81 / 0.88 becomes 0.27 / 0.49 / 0.66 / 0.79 / 0.88; the core wells' nominal pressure downstream of the choke at a quarter of the life 14 / 28 / 43 / 69 / 151 bar becomes 9 / 24 / 39 / 66 / 145 bar, and at half the life its median 34 bar becomes 31 bar.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-89; `sampling/v2/life.py` (`_T_SEP`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-117 · Lift's drawn start from a twentieth of the life
 
@@ -1062,7 +1062,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Over 1500 lives of seed 2026, before and after: the lives whose lift starts at the drawn date rise from 244 to 275 and those by the static check fall from 305 to 274; the drawn starts over the life span, 0.22 / 0.33 / 0.48 / 0.69 / 0.86 (5th / 25th / 50th / 75th / 95th percentiles), become 0.07 / 0.20 / 0.37 / 0.60 / 0.85, and every later start, by either rule, 0.10 / 0.25 / 0.37 / 0.56 / 0.81 becomes 0.07 / 0.19 / 0.30 / 0.51 / 0.80. The lives lifted by a quarter of their span rise from 27.7% to 31.3%, and by half of it from 43.5% to 44.4%. The life scan's earlier start in `nsol-2` (SMP-101) is not measured here.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-90; `sampling/v2/life.py` (`_T_LIFT`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-118 · Set points that change less often: the change probability from 0.2
 
@@ -1074,7 +1074,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Over the plans of 400 lives of seed 2026, before and after (5th / 25th / 50th / 75th / 95th percentiles): $p_c$ 0.52 / 0.59 / 0.69 / 0.80 / 0.91 becomes 0.22 / 0.30 / 0.43 / 0.63 / 0.86; the share of operating samples at which the choke's set point changes follows it, 0.50 / 0.69 / 0.93 becoming 0.21 / 0.43 / 0.87 (5th / 50th / 95th); the range its set point spans over the life, 0.76 / 0.93 / 0.95 of the choke's range, becomes 0.54 / 0.91 / 0.95, and its standard deviation's median 0.26 becomes 0.25.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-98; `sampling/v2/samples.py` (`_P_CHANGE`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-119 · The liner's water takes the model's viscosity
 
@@ -1086,7 +1086,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10). Over the 225 oil drains with water among 3000 wells of seed 2026, the model's water at $T_r$ is 0.19 / 0.27 / 0.36 / 0.45 / 0.72 mPa s (5th / 25th / 50th / 75th / 95th percentiles), and the drains' friction efficiency changes by at most 1.2%, at the median by less than 0.1%; no other draw changes. The density's clamp is classed as a design choice of the build, as the triage proposes.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-72; `sampling/v2/draws.py` (`_inflow_at_stage`), not `reservoir.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-120 · Lighter heptanes-plus for condensates
 
@@ -1098,7 +1098,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **The build's test** (R10, 2026-11-10): **the change is not taken; the range stays $U(140, 200)$ g/mol.** Method: the synthetic gas condensates among the package's first 1235 drawn wells of seed 2026 (after D-108 to D-119), each with its composition generator's seed, built by NeqSim 3.4.0 from a copy of `table_build.py` with $M_{7+} \sim U(120, 200)$: 48 whose composition draws $M_{7+}$ from 120 to 140 g/mol (set A) and, as the baseline, 24 that draw it from 140 to 200 (set B, the present range's fluids). Results: the single-stage match within 0.5 °API and 0.005 holds as often in both sets, 44 of 48 and 22 of 24; every miss in both is on the gas gravity, with the factor on C₂ to C₆ at its floor of 0.25, and every API is matched. But $C_f$ rises: 0.276 / 0.313 / 0.367 (least / median / largest) in set A against 0.260 / 0.284 / 0.334 in set B, and 26 of set A's 48 lie outside 0.27 to 0.31 against 6 of set B's 24. The rise follows the drawn API, which is drawn independently of $M_{7+}$: in set A the condensates drawn at 42 to 48 °API match with $C_f$ of 0.326 at the median and up to 0.367, 15 of 20 above 0.31, where set B's never pass 0.31 there. So a lighter heptanes-plus reaches a heavy stock-tank oil only with fractions heavier than Søreide's correlation gives typical fluids, and the composition no longer reads as a light condensate. The range of 0.27 to 0.31 is taken as Søreide's typical range as quoted by Whitson and Brulé (2000, §5.6) and was not checked against the book here. A coupling of $M_{7+}$ with the drawn API, or an $M_{7+}$ from 120 g/mol only for the higher API gravities, would let the lighter half of Elsharkawy's span in; either is a new rule, for Bjarne's ruling. Field-reported API errors are alike in both sets (median 0.7 and 0.6 °API).
 - **Needs sign-off:** yes (sampling).
 - **Used by:** none: `specs/sampling.md`, SMP-113, and `sampling/v2/table_build.py` are unchanged.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-121 · A gas drain's liner is at most 7 in
 
@@ -1110,7 +1110,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): no change to the code; SMP-73's rule names the 7 in liner of a gas well on 9-5/8 in tubing, and its Basis line and the design choices' table class the cap as a design choice of the build.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-73; `sampling/v2/draws.py` (`_LINER_MAX`, `_inflow_at_stage`), not `reservoir.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 *Entries D-122 to D-126 are R10's too (2026-11-10): the working assumptions of the run over many wells and of the datasets' assembly, where `datasets-draft.md`'s Section 2, written before the checkpoint, and the port's results disagree. Each follows the spec where the spec decides, and the prototype's columns elsewhere; the assembly was proved against the prototype's on 44 wells of both datasets, column by column.*
 
@@ -1123,7 +1123,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Realism:** not applicable.
 - **Needs sign-off:** yes (the dataset schema).
 - **Used by:** `datasets-draft.md`, Section 2 (`redraws`, the generation summary) and Section 4 (the outcomes' codes); `sampling/v2/assemble.py`, `datasets/v2.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-123 · `sol-2`'s lift label is `lift_start_rule`
 
@@ -1134,7 +1134,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Realism:** not applicable. In the equivalence check every `sol-2` well that the filter lifted has `no_natural_flow` in both the prototype's column and the port's, and the natural wells have neither.
 - **Needs sign-off:** yes, as part of the schema; the label follows the ruling of 2026-11-10.
 - **Used by:** `datasets-draft.md`, Section 2 (Labels) and Section 4; `sampling/v2/assemble.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-124 · The well log counts attempts by reason, and the labels take the spec's values
 
@@ -1145,7 +1145,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Realism:** not applicable.
 - **Needs sign-off:** yes (the dataset schema).
 - **Used by:** `datasets-draft.md`, Sections 2 and 4; `datasets/v2.py` (`CODES`, `WELL_OUTCOMES`), `sampling/v2/assemble.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-125 · The wells table as the port gives it
 
@@ -1163,7 +1163,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Realism:** not applicable.
 - **Needs sign-off:** yes (the dataset schema).
 - **Used by:** `datasets-draft.md`, Section 2 (`wells`, `drawn_wells`); `sampling/v2/assemble.py` (`well_columns`, `drawn_well_columns`, `well_row`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-126 · The files of a dataset and of its run
 
@@ -1174,7 +1174,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Realism:** not applicable.
 - **Needs sign-off:** yes (the dataset layout).
 - **Used by:** `sampling/v2/run.py`, `sampling/v2/assemble.py`, `datasets/v2.py`; `scripts/data_generation/v2/generate_dataset.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 *Entries from D-127 on are R10's too (2026-11-10), from the review of R10's port: each fixes a rule that the port's code and the spec's text gave differently, or a draw that the physics contradicts.*
 
@@ -1197,7 +1197,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): `table_build._saturated_at` takes the class and searches its direction only (`_GOR_FACTORS`); SMP-115's rule and Basis line say so. Tests with a stand-in flash: a near-critical condensate moves to the dew side and an oil to the bubble side, and a class whose direction does not cross is the equilibrium phase, the other direction not tried.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-115; `sampling/v2/table_build.py` (`_GOR_FACTORS`, `_saturated_at`, `build_fluid`); `tests/test_sampling_v2_tables.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-128 · A tail well's inflow model, non-Darcy coefficient and label at its life's start
 
@@ -1209,7 +1209,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): `draws.draw_well(..., start=...)`, `life.Life`; SMP-83 says where a tail well's start applies. Tests: the start sets the model and the coefficient in every stage's draw and moves no number; a tail well's model, coefficient and label are its start's.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-68, SMP-71, SMP-74 and SMP-83; `sampling/v2/draws.py` (`draw_well`, `_inflow`, `_inflow_at_stage`), `sampling/v2/life.py` (`Life`); `tests/test_sampling_v2_draws.py`, `tests/test_sampling_v2_life.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-129 · The pressure-balance point where the casing's gas and the tubing do not cross
 
@@ -1221,7 +1221,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): SMP-79's text; `draws._lift` clips $H_\text{bal}$ at 0, with a comment that names the cases.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-79; `sampling/v2/draws.py` (`_lift`).
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-130 · A gas well's tubing is sized at $p_i$ in every stage's draw
 
@@ -1233,7 +1233,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): `draws._inflow` keeps the coefficient as a function of $\mu_g$, `draws._completion` sizes a gas well at $p_i$; SMP-75's text. Tests: every stage's draw and the lift design have the well's design rate, tubing and erosional rate; a stage override keeps them, gas wells included.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-75; `sampling/v2/draws.py` (`_inflow`, `_completion`), `sampling/v2/_distributions.py` (`tnorm_at`); `tests/test_sampling_v2_draws.py`, `tests/test_sampling_v2_life.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-131 · An `nsol-2` well whose life ends before its lift starts is natural
 
@@ -1245,7 +1245,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): `generate.generate_nsol2_well`; SMP-101 says so. Test with stand-in solves: such a well is natural, and its samples are the plan's of a natural well.
 - **Needs sign-off:** yes (the labels).
 - **Used by:** `specs/sampling.md`, SMP-101; `sampling/v2/generate.py`; `tests/test_sampling_v2_generate.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-132 · At most 20 surveys, and one flag that counts the redraws
 
@@ -1257,7 +1257,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): `draws._geometry`; SMP-60's text and its row in the design choices. Test: a survey that fails 0, 1, 7, 19 or 20 times gives one flag with the count, the fallback after 20, and the block's 122 numbers.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-60; `sampling/v2/draws.py` (`_GEOMETRY_SURVEYS`, `_geometry`); `tests/test_sampling_v2_draws.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-133 · The records come from the run's settings, and `design_rate` is the tubing's
 
@@ -1269,7 +1269,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R10, 2026-11-10): `sampling/v2/run.py` (`run_settings`, the wells' files, the tracebacks), `sampling/v2/assemble.py` (`records`, `write_dataset`, `well_row`); SMP-110's text. Tests.
 - **Needs sign-off:** yes (the dataset schema and its records).
 - **Used by:** `specs/sampling.md`, SMP-110; `datasets-draft.md`, Section 2 (`design_rate`, the metadata); `sampling/v2/run.py`, `sampling/v2/assemble.py`; `tests/test_sampling_v2_run.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-134 · Offshore gas and condensate wells start against a high-pressure line
 
@@ -1281,7 +1281,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `sampling/v2/draws.py` (`_separator`), SMP-66's rule and Basis line, `tests/test_sampling_v2_draws.py`. The analysis is kept outside the repo with the triage's.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-66; `sampling/v2/draws.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-135 · An oil's water breaks through later
 
@@ -1293,7 +1293,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `sampling/v2/life.py` (`Life.__init__`), SMP-86's rule and Basis line, `tests/test_sampling_v2_life.py`.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-86; `sampling/v2/life.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-136 · An `nsol-2` redraw keeps a lifted well's lift gas on
 
@@ -1305,7 +1305,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `sampling/v2/samples.py` (`_nsol2_redraw`), SMP-105; `tests/test_sampling_v2_samples.py`.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-105; `sampling/v2/samples.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-137 · Limits of 100 attempts in a slot and 1000 redraws
 
@@ -1317,7 +1317,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `sampling/v2/generate.py` (`_SLOT_LIMIT`, `_REDRAW_LIMIT`), SMP-106, SMP-101's note; `tests/test_sampling_v2_generate.py`, `tests/test_sampling_v2_run.py`.
 - **Needs sign-off:** yes (a tolerance of the generation).
 - **Used by:** `specs/sampling.md`, SMP-106; `sampling/v2/generate.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented, with the redraw limit raised to 3000 since (D-163); the final datasets were generated with both limits (D-166).
 
 ### D-138 · A sign change next to a failed march is no operating point
 
@@ -1329,7 +1329,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `rust/src/shoot.rs` (`root_set`, `Search::rejected_at_edge`), `rust/src/lib.rs`; `sampling/v2/generate.py` (`_solve`), SMP-104, `specs/model/solution.md`'s informative search; `tests/test_sampling_v2_generate.py` (the tail oil's attempt). `cargo test --no-default-features`, `tests/test_rust_backend.py`, `tests/test_spec_vectors.py` and `tests/test_backend_comparison.py` pass.
 - **Needs sign-off:** yes (the outcome of an attempt; a count added to the core's search, no change to its roots).
 - **Used by:** `specs/sampling.md`, SMP-104; `sampling/v2/generate.py`; `rust/src/shoot.rs`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-139 · A table's repair may always drop one pressure
 
@@ -1342,7 +1342,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `sampling/v2/table_build.py` (`_repair`), SMP-116; `tests/test_sampling_v2_tables.py`.
 - **Needs sign-off:** yes (amends a ruled limit).
 - **Used by:** `specs/sampling.md`, SMP-116; `sampling/v2/table_build.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-140 · A third of the core oils under pressure support start wet
 
@@ -1354,7 +1354,7 @@ Entries of R6, merged from its own file on 2026-11-02. Each entry changes the dr
 - **Implemented** (R11, 2026-11-11): `sampling/v2/draws.py` (`_stage`, `_P_WET_START`, `_WLR_WET`), `sampling/v2/life.py` (`Life.__init__`; `Life.water` gives the start's water at $F = F_\text{bt}$ to the bit), SMP-69, SMP-86 and the design choices' table; `tests/test_sampling_v2_draws.py`, `tests/test_sampling_v2_life.py`.
 - **Needs sign-off:** yes (sampling).
 - **Used by:** `specs/sampling.md`, SMP-69 and SMP-86; `sampling/v2/draws.py`, `sampling/v2/life.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-141 · An oil under pressure support ends its life at a WLR of $U(0.85, 0.98)$
 
@@ -1531,7 +1531,7 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Implemented** (2026-11-14): `sampling/v2/assemble.py`, `datasets/v2.py` (`_CODES`), `docs/datasets.md`.
 - **Needs sign-off:** yes (a dataset schema).
 - **Used by:** `docs/datasets.md`; `sampling/v2/assemble.py`.
-- **Ruling:** none on the point itself. Bjarne, 2026-11-14: the branch was merged into `develop` at his direction, with the schema as a working assumption.
+- **Ruling:** none on the point itself. Bjarne, 2026-11-14: the branch was merged into `develop` at his direction, with the schema as a working assumption. Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-153 · The code generates the second beta
 
@@ -1542,7 +1542,7 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Implemented** (2026-11-14): `datasets/v2.py` (`_RELEASE`), SMP-50; `docs/datasets.md`, the datasheets, `tests/test_datasets_v2.py`, `tests/test_sampling_v2_run.py`.
 - **Needs sign-off:** yes (a release's name).
 - **Used by:** `specs/sampling.md`, SMP-50; `datasets/v2.py`.
-- **Ruling:** none on the point itself. Bjarne, 2026-11-14: the branch was merged into `develop` at his direction, with the label as a working assumption.
+- **Ruling:** none on the point itself. Bjarne, 2026-11-14: the branch was merged into `develop` at his direction, with the label as a working assumption. Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented for the second beta; the final datasets take the plain names (D-166).
 
 ### D-154 · A `sol-2` well that cannot flow without lift gas keeps it on
 
@@ -1559,7 +1559,7 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Implemented** (2026-11-14): `sampling/v2/generate.py` (`_best_rate`'s `flows_without_lift_gas`, the flag in `generate_sol2_well`), `sampling/v2/samples.py` (`_sol2_attempt`, `_LIFT_GAS_ALWAYS_ON`); SMP-94; `docs/datasets.md` (`flags`); `tests/test_sampling_v2_generate.py`, `tests/test_sampling_v2_samples.py`; `plans/evidence/sol2_lift_off.py`.
 - **Needs sign-off:** yes (sampling: it revises SMP-94, ruled with D-38).
 - **Used by:** `specs/sampling.md`, SMP-94; `sampling/v2/generate.py`, `sampling/v2/samples.py`; `docs/datasets.md`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented; the final datasets were generated with it (D-166).
 
 ### D-155 · A sized choke holds the well below its tubing's erosional velocity
 
@@ -1604,7 +1604,7 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Realism:** what the factor does to a sample. The beta's core gas wells' fully open drawdown $(p_r - p_\text{bh})/p_r$ has a median of 0.47 to 0.51 for wet gas and condensates, against 0.25 for the oils; with the oils' law, the solved gas wells' median drawdown falls from 0.59 to 0.40 on platforms and from 0.26 to 0.17 subsea (with the cap in both). No public flowing bottomhole pressures of gas wells were found to judge either against, so whether gas wells draw down that much is open; the planned-rate design above would settle it with the rock's own permeability.
 - **Needs sign-off:** yes: SMP-71's text, with no value changed, and whether the planned-rate design is to be taken up.
 - **Used by:** `specs/sampling.md`, SMP-71; `plans/evidence/gas_permeability.py`.
-- **Ruling:**
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: SMP-71's text as written, with the factor of 1/14; the planned-rate design is not taken up in v2.0.0. The final datasets were generated with the factor (D-166).
 
 ### D-157 · Quotas by stratum: the datasets hold D-5's well types and a 15% tail
 
@@ -1727,6 +1727,7 @@ Entries D-150 to D-153 follow the analysis of the first beta, `manywells-sol-2-b
 - **Implemented** (2026-11-16): `sampling/v2/inflow.py` (`_T_PR_MIN`, `_gas_inflow`), `sampling/v2/life.py` (`Life`'s `inflow`), `sampling/v2/generate.py` (`generate_sol2_well`, `_table_failed`); SMP-117 and SMP-106's outcomes; `tests/test_sampling_v2_mapping.py`, `tests/test_sampling_v2_generate.py`.
 - **Needs sign-off:** yes, the bound of 1.05 and SMP-117's new rule, a working assumption; Bjarne asked for the crash's fix.
 - **Used by:** `specs/sampling.md`, SMP-117 and SMP-106; `sampling/v2/inflow.py`, `sampling/v2/generate.py`.
+- **Ruling:** Bjarne, at v2.0.0's release, with `specs/sampling.md`'s v2 text: as implemented, with the bound of 1.05; the final datasets were generated with it (D-166).
 
 ### D-165 · The erosional cap takes a $C$ of its own, 250
 

@@ -44,7 +44,7 @@ The layout is `src/`-based. Scripts under `scripts/` import both `manywells.*` a
 
 ## How a simulation runs
 
-`SSDFSimulator(wp)` builds the well's system once (`discretization.build_system`): inflow rows at the bottom, mass, momentum and energy rows for each of the `n_cells` cells, the choke row at the top and closure relations at every point, with the boundary conditions as parameters. `simulate(bc)` runs the root search (`solvers/roots.py`): marches from several bottomhole pressures give starts for Ipopt, the solutions are merged into roots, and each root is labelled stable or unstable from the residual's Jacobian. It returns the operating point, the stable root, as a `Root`, and raises `NoOperatingPoint` (a `SimError`) if there is none; `root_set(bc)` returns every root found, and `solution_as_df` turns a root into a DataFrame with a flow regime per grid point. The two-argument constructor `SSDFSimulator(wp, bc)` with `simulate()` still works, with a `DeprecationWarning`.
+`SSDFSimulator(wp)` builds the well's system once (`discretization.build_system`): inflow rows at the bottom, mass, momentum and energy rows for each of the `n_cells` cells, the choke row at the top and closure relations at every point, with the boundary conditions as parameters. `simulate(bc)` runs the root search (`solvers/roots.py`): marches from several bottomhole pressures give starts for Ipopt, the solutions are merged into roots, and each root is labelled stable or unstable from the residual's Jacobian. It returns the operating point, the stable root, as a `Root`, and raises `NoOperatingPoint` (a `SimError`) if there is none; `root_set(bc)` returns every root found, and `solution_as_df` turns a root into a DataFrame with a flow regime per grid point.
 
 `SSDFSimulator(wp, backend='rust')` solves the same model with the Rust core, with the same inputs and outputs, and is much faster. It builds no CasADi system: it marches from the bottomhole to the wellhead and searches the bottomhole pressure for the roots of the choke row, the only row left. A well with a component class the core does not have, such as a user's subclass of `InflowModel`, raises `ValueError`.
 
@@ -118,6 +118,8 @@ The version (constitution, Versions) is set in `pyproject.toml`, `verification/p
 - **MINOR** for new API, a model option, a configuration or a changed default, whose change of results goes in the CHANGELOG;
 - **PATCH** for anything else.
 
+`manywells.calibration` is provisional in v2.0.0 (`specs/goals.md`, Release): until the minor release that checks it against real-well data, a break of its API raises MINOR, not MAJOR, and the CHANGELOG lists it with an old→new snippet.
+
 Between releases, `develop` carries the next version with `.dev0`; the change that first breaks the API raises it to the next major one. Tag a release with an annotated tag, `git tag -a vX.Y.Z`: `datasets.io.code_version` reads only annotated tags.
 
 ## Done means
@@ -163,7 +165,7 @@ The maintainer (`pyproject.toml`, `maintainers`) holds the private data and deci
 **Open real-well data.**
 
 - Statistics computed from real-well data that a publisher releases openly, such as production by well, well tests or surveys, are kept outside the repo by the maintainer, with their scripts and the publishers' licences (the maintainer's decision, 2026-11-06). No value computed from real-well data, open or confidential, is published in the repo.
-- The repo may state what such an analysis shows, in words or as a comparison ("above the draft's range", "within it"), and a design value chosen with it. Cite it by its public source, as `[own analysis of BOEM's OGOR-A production]`. Figures that a publisher publishes itself, such as EIA's counts of wells by rate, are published work: cite them under Sources.
+- The repo may state what such an analysis shows, in words or as a comparison ("above the draft's range", "within it"), and a design value chosen with it. A sampling distribution's parameters fitted to such an analysis, as SMP-57's and SMP-63's, are design values (Bjarne, 2026-12-14); the analysis's own statistics, such as its percentiles, stay out. Cite it by its public source, as `[own analysis of BOEM's OGOR-A production]`. Figures that a publisher publishes itself, such as EIA's counts of wells by rate, are published work: cite them under Sources.
 
 **Sources.**
 
