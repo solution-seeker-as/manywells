@@ -53,7 +53,7 @@ from manywells.geometry import WellGeometry
 from manywells.sampling.v2 import generate, table_build
 from manywells.sampling.v2.mapping import _N_CELLS
 from manywells.sampling.v2.reservoir import _OILS
-from manywells.sampling.v2.run import SettingsMismatch, _quotas, _read_results, _run_settings, _strip_home
+from manywells.sampling.v2.run import SettingsMismatch, _publishable, _quotas, _read_results, _run_settings
 from manywells.sampling.v2.tables import _TABLE_CLASSES
 from manywells.sampling.wells import rng_for
 
@@ -152,7 +152,7 @@ def _well_row(res: dict, kind: str) -> dict:  # spec: SMP-108, SMP-110
     times = dict(seconds=res['seconds'], cpu_seconds=res.get('cpu_seconds', math.nan))
     if w is None:
         row = dict(draw_index=info['draw_index'], configuration=V2, n_cells=_N_CELLS, **_counts(res, kind))
-        row.update(outcome=info['outcome'], error=_strip_home(info.get('error')), best_rate_outcomes=[], **times)
+        row.update(outcome=info['outcome'], error=_publishable(info.get('error')), best_rate_outcomes=[], **times)
         return row | (dict(scan_best_rate=[], scan_outcome=[]) if kind == 'nsol' else {})
 
     def g(key):
@@ -219,7 +219,7 @@ def _well_row(res: dict, kind: str) -> dict:  # spec: SMP-108, SMP-110
         row.update({f'field_{key}': field.get(key, math.nan) for key in ('api', 'sg_gas', 'gor')})
         row.update(n_gors=len(tab.get('gors', [])), table_nodes=tab.get('nodes', math.nan))
     row.update(_counts(res, kind), outcome=info['outcome'], not_producible_reason=info['not_producible_reason'])
-    row.update(error=_strip_home(info['error']), best_rate_outcomes=list(info['best_rate_outcomes']), **times)
+    row.update(error=_publishable(info['error']), best_rate_outcomes=list(info['best_rate_outcomes']), **times)
     row['table_seconds'] = sum(tab.get('seconds', {}).get(key, 0.0) for key in ('fluid', 'tables')) if tab else math.nan
     if kind == 'nsol':
         row.update(scan_best_rate=[s['best'] for s in info['scan']], scan_outcome=[s['status'] for s in info['scan']])
