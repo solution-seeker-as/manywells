@@ -42,6 +42,7 @@ v2.0.0 has `develop`'s model, the Rust core and the v2 datasets, `manywells-sol-
 - The erosional cap takes a $C$ of its own, 250, API RP 14E's value for intermittent service, in place of the well's own $C$ of 100 to 150, which still sizes the tubing (SMP-77, D-165, ruled 2026-12-09). No draw moves. On the second beta's logs the cap makes the choke smaller in a seventh of the `nsol-2` wells, down from two fifths, and in a twelfth of the `sol-2` wells, down from a third. The wells still capped get larger chokes than before, and the others keep their sized chokes.
 - The code generates the final datasets, `manywells-sol-2` and `manywells-nsol-2`, with `release` null and the second beta's seeds and schema (SMP-50, D-166): the third full generation, 2026-12-10 to 11, which Bjarne approved on 2026-12-14. Against the second beta its wells take the changes above: the gas–water surface tension and the slip blends of `v2.0.0` (features 023 and 024), the gas inflow's range (D-164) and the erosional cap's $C$ of 250 (D-165).
 - The well log's tracebacks name each file by its path from the project's root or its library's folder, as `src/manywells/sampling/v2/run.py`, in place of its path with the home directory written as `~`, so that no local path is published (SMP-110, D-167).
+- `docs/user-guide-v2.md` is a user's guide to the v2 datasets: their files, every column in plain words, the units, the pitfalls and how to solve a sample again.
 
 ### License
 

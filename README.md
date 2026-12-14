@@ -115,10 +115,11 @@ Each v1 dataset has a config with the parameters each well was simulated with (`
 The v2 datasets, `manywells-sol-2` and `manywells-nsol-2`, have a config for each of their tables: the samples
 (`name='manywells-sol-2'`) and the wells (`-wells`), their surveys (`-geometry`) and PVT tables (`-pvt`), with the
 logs of the drawn wells (`-drawn-wells`) and of the redraws (`-redraws`).
-[`docs/datasets.md`](docs/datasets.md) describes the features, the datasheets
-[`docs/datasheet-sol-2.md`](docs/datasheet-sol-2.md) and [`docs/datasheet-nsol-2.md`](docs/datasheet-nsol-2.md)
-how the v2 datasets were made, and [`docs/corrigendum.md`](docs/corrigendum.md) the v1 datasets' errata, including
-the samples that lie on an unstable solution.
+[`docs/datasets.md`](docs/datasets.md) describes the features, and
+[`docs/user-guide-v2.md`](docs/user-guide-v2.md) is a user's guide to the v2 datasets. The datasheets
+[`docs/datasheet-sol-2.md`](docs/datasheet-sol-2.md) and [`docs/datasheet-nsol-2.md`](docs/datasheet-nsol-2.md) say
+how the v2 datasets were made, and [`docs/corrigendum.md`](docs/corrigendum.md) lists the v1 datasets' errata,
+including the samples that lie on an unstable solution.
 
 ## Documentation
 
@@ -126,6 +127,8 @@ the samples that lie on an unstable solution.
 - [`docs/calibration.md`](docs/calibration.md): calibrating a well to its production data
 - [`docs/pvt_tables.md`](docs/pvt_tables.md): a fluid's PVT from a table, such as one from an equation of state
 - [`docs/datasets.md`](docs/datasets.md): the datasets' features
+- [`docs/user-guide-v2.md`](docs/user-guide-v2.md): a user's guide to the v2 datasets
+- [`docs/datasheet-sol-2.md`](docs/datasheet-sol-2.md), [`docs/datasheet-nsol-2.md`](docs/datasheet-nsol-2.md): the v2 datasets' datasheets
 - [`docs/corrigendum.md`](docs/corrigendum.md): errors in the paper and errata in the published datasets
 - [`docs/thermal_energy_modeling.md`](docs/thermal_energy_modeling.md): the derivation of the energy balance's terms
 - [`docs/testing.md`](docs/testing.md): running the tests

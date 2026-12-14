@@ -75,6 +75,7 @@ The v2 datasets are new datasets with a schema of their own (`specs/goals.md`, C
 | Model | the `v2.0.0` configuration with 100 cells, solved by the Rust core | the same |
 | Procedure | `specs/sampling.md`, SMP-50 to SMP-117 | the same |
 | Datasheet | [`datasheet-sol-2.md`](datasheet-sol-2.md) | [`datasheet-nsol-2.md`](datasheet-nsol-2.md) |
+| User guide | [`user-guide-v2.md`](user-guide-v2.md): the files, every column in plain words, units and pitfalls | the same |
 
 Every sample is an operating point, the stable root (SOL-4, SOL-6); unstable roots are not published. A draw without an operating point is redrawn, and the redraw is logged (SMP-104, SMP-105). `scripts/data_generation/v2/generate_dataset.py` makes a dataset end to end with `manywells.sampling.v2`: the table fluids' build, the run over the wells in resumable chunks, and the assembly of the files.
 
