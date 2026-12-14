@@ -7,11 +7,11 @@
 //! Bracketed scalar root finding and minimization, with no model in them.
 //!
 //! `brentq` is a transcription of SciPy's `scipy/optimize/Zeros/brentq.c` (BSD-3-Clause, Copyright (c) 2001-2002
-//! Enthought, Inc., 2003-2024 SciPy Developers): the same bisection and interpolation steps and the same
-//! convergence test, `delta = (xtol + rtol |x|) / 2`, and its signs compared as SciPy compares them, by sign bit
-//! rather than by product, so that end values whose product underflows still bracket a root. The function returns a
-//! Result, so that a failure inside a nested solve stops the outer one, and refuses a non-finite end value, which has
-//! no sign.
+//! Enthought, Inc., 2003-2024 SciPy Developers; its license notice is in NOTICE, at the repository's root): the
+//! same bisection and interpolation steps and the same convergence test, `delta = (xtol + rtol |x|) / 2`, and its
+//! signs compared as SciPy compares them, by sign bit rather than by product, so that end values whose product
+//! underflows still bracket a root. The function returns a Result, so that a failure inside a nested solve stops the
+//! outer one, and refuses a non-finite end value, which has no sign.
 
 /// SciPy's default rtol for brentq (4 times machine epsilon)
 pub const RTOL: f64 = 4.0 * f64::EPSILON;

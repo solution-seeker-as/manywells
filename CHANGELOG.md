@@ -46,6 +46,7 @@ v2.0.0 may break any part of the API; every break is listed here with an old→n
 
 - The code moves from CC BY-NC 4.0 to the PolyForm Noncommercial License 1.0.0 (`LICENSE`): it permits any noncommercial use, such as study and research, and use by educational institutions, public research organizations, charities and government institutions; commercial use needs a license from Solution Seeker AS. The datasets stay under CC BY-NC 4.0. Release v1.0.0 and the commits before the change stay under CC BY-NC 4.0 (`README.md`, License).
 
+- `NOTICE` holds SciPy's license notice (BSD-3-Clause) for the Rust core's `brentq`, a transcription of SciPy's `brentq.c` (`rust/src/scalar.rs`). The package's license expression is `PolyForm-Noncommercial-1.0.0 AND BSD-3-Clause`, and the source distribution and the wheels carry `LICENSE` and `NOTICE`.
 ### Versions
 
 - Releases follow semantic versioning, with one version number for `manywells`, the Rust core and the verifier (`specs/constitution.md`, Versions; `AGENTS.md`, Releases). `develop` is `2.0.0.dev0`. It said `1.0.0` before, so a dataset generated on `develop` before this change records a `code_version` of `1.0.0`, followed by a commit after the tag, as in `1.0.0 (v1.0.0-223-ge44bb54)`, or alone where it ran without git.
