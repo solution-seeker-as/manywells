@@ -19,6 +19,10 @@ calibrated from the priors' medians on synthetic data (calibration.synthetic):
     consistency      full instrumentation, 10, 40 and 160 rows and the noise scaled by 1 and 1/4 (the first wells)
     misspecified     data from a model the calibration lacks (the first wells): the bias and the held-out RMS
     backends         the Rust core and the CasADi backend on small twins (the first wells)
+    gauge            with --gauge-above, every well: full instrumentation, the gauge's PBH read as p_0, the bias
+
+With --gauge-above M, every data set's downhole gauge is M m of measured depth above the bottom of the tubing (the
+wellhead at most), and the calibration is told its depth (specs/calibration.md, CAL-14), except in the part gauge.
 
 Every record is written to the JSON file, and the tables are printed as Markdown.
 """
@@ -57,9 +61,9 @@ def scaled(noise: Noise, factor: float) -> Noise:
     )
 
 
-def holdout_rms(well, wp_truth, bc, seed, noise=None):
+def holdout_rms(well, wp_truth, bc, seed, noise=None, gauge_md=None):
     """The RMS of the scaled residuals of the calibrated well on N_HOLDOUT new noisy rows of the truth."""
-    holdout = synthetic_data(wp_truth, bc, {}, N_HOLDOUT, seed=seed, noise=noise)
+    holdout = synthetic_data(wp_truth, bc, {}, N_HOLDOUT, seed=seed, noise=noise, gauge_md=gauge_md)
     table = evaluate(well, holdout, bc)
     res = table[[c for c in table if c.endswith('_res')]].to_numpy().ravel()
     res = res[~np.isnan(res)]
@@ -79,11 +83,18 @@ def fit(
     noise=None,
     backend='rust',
     holdout=True,
+    gauge_md=None,
+    told=True,
 ):
     """One calibration of wp on synthetic data of data_wp at the values truth, on a backend; a record of it. The data
-    come from the Rust core whatever the backend, so that both backends calibrate the same rows."""
+    come from the Rust core whatever the backend, so that both backends calibrate the same rows. With gauge_md, PBH is
+    read at that measured depth, and the calibration is told it unless told is False."""
     t = time.perf_counter()
-    data = synthetic_data(data_wp, bc, truth, n_rows, seed=seed, instrumentation=instrumentation, noise=noise)
+    data = synthetic_data(
+        data_wp, bc, truth, n_rows, seed=seed, instrumentation=instrumentation, noise=noise, gauge_md=gauge_md
+    )
+    if not told:
+        data = replace(data, gauge_md=None)
     result = calibrate(wp, data, bc, free, priors={p.name: p for p in priors if p.name in free}, backend=backend)
     rec = {
         'rows': len(data),
@@ -95,7 +106,7 @@ def fit(
         'moved_start': any(v != 0 for v in result.start.values()),
     }
     if holdout:
-        rec['holdout_rms'] = holdout_rms(result.well, apply(data_wp, truth), bc, seed + 1000, noise)
+        rec['holdout_rms'] = holdout_rms(result.well, apply(data_wp, truth), bc, seed + 1000, noise, gauge_md)
     return rec
 
 
@@ -146,11 +157,12 @@ def misspecified_variants(wp):
     ]
 
 
-def run_well(seed, well, n_cells, parts, n_detail):
+def run_well(seed, well, n_cells, parts, n_detail, gauge_above=None):
     draw = sample_well(seed, well)
     wp = well_properties(draw, configuration=DEVELOP, n_cells=n_cells)
     bc = nominal_conditions(draw)
-    rec = {'well': well, 'trajectory': draw.trajectory[0], 'records': []}
+    g = None if gauge_above is None else max(wp.geometry.L - gauge_above, 0.0)  # The gauge's measured depth
+    rec = {'well': well, 'trajectory': draw.trajectory[0], 'gauge_md': g, 'records': []}
     try:
         SSDFSimulator(wp, backend='rust').simulate(bc)
     except (SimError, ValueError) as e:
@@ -184,21 +196,29 @@ def run_well(seed, well, n_cells, parts, n_detail):
     s = 100 * well
     if 'recovery' in parts:
         for k, inst in enumerate(INSTRUMENTATIONS):
-            add('recovery', inst, lambda: fit(wp, bc, wp, truth, FREE, priors, s + k, instrumentation=inst))
+            add(
+                'recovery',
+                inst,
+                lambda: fit(wp, bc, wp, truth, FREE, priors, s + k, instrumentation=inst, gauge_md=g),
+            )
     detail = well < n_detail
     if 'consistency' in parts and detail:
         for n in (10, 40, 160):
-            add('consistency', f'{n} rows', lambda: fit(wp, bc, wp, truth, FREE, priors, s + 10 + n, n_rows=n))
+            add(
+                'consistency',
+                f'{n} rows',
+                lambda: fit(wp, bc, wp, truth, FREE, priors, s + 10 + n, n_rows=n, gauge_md=g),
+            )
         add(
             'consistency',
             'noise / 4',
-            lambda: fit(wp, bc, wp, truth, FREE, priors, s + 20, noise=scaled(Noise(), 0.25)),
+            lambda: fit(wp, bc, wp, truth, FREE, priors, s + 20, noise=scaled(Noise(), 0.25), gauge_md=g),
         )
     if 'misspecified' in parts and detail:
         for name, data_wp, calib_wp, free in misspecified_variants(truth_wp):
             calib_wp = apply(calib_wp, {p.name: p.median for p in priors if p.name in free})
             mpriors = priors_for(calib_wp, free, {p.name: p for p in priors if p.name in free})
-            add('misspecified', name, lambda: fit(calib_wp, bc, data_wp, {}, free, mpriors, s + 30))
+            add('misspecified', name, lambda: fit(calib_wp, bc, data_wp, {}, free, mpriors, s + 30, gauge_md=g))
     if 'backends' in parts and detail:
         small = well_properties(draw, configuration=DEVELOP, n_cells=10)
         sp = priors_for(small, ['K_c', 'h'])
@@ -207,8 +227,12 @@ def run_well(seed, well, n_cells, parts, n_detail):
             add(
                 'backends',
                 backend,
-                lambda: fit(small, bc, small, st, ['K_c', 'h'], sp, s + 40, n_rows=4, backend=backend, holdout=False),
+                lambda: fit(
+                    small, bc, small, st, ['K_c', 'h'], sp, s + 40, n_rows=4, backend=backend, holdout=False, gauge_md=g
+                ),
             )
+    if 'gauge' in parts and g is not None:
+        add('gauge', 'gauge read as p_0', lambda: fit(wp, bc, wp, truth, FREE, priors, s + 50, gauge_md=g, told=False))
     return rec
 
 
@@ -269,9 +293,10 @@ def summary(records):
     def group(label):  # The choke-profile variants differ by well; one row for them all
         return 'another choke profile' if label.startswith('choke profile') else label
 
-    labels = sorted({group(r['label']) for _, r in rec if r['part'] == 'misspecified'})
+    wrong = ('misspecified', 'gauge')
+    labels = sorted({group(r['label']) for _, r in rec if r['part'] in wrong})
     for label in labels:
-        rs = [(w, r) for w, r in rec if r['part'] == 'misspecified' and group(r['label']) == label and 'z' in r]
+        rs = [(w, r) for w, r in rec if r['part'] in wrong and group(r['label']) == label and 'z' in r]
         if rs:
             bias = {n: [r['z'][n] - w['z_true'][n] for w, r in rs] for n in SHARED}
             held = [r['holdout_rms'] for _, r in rs]
@@ -316,14 +341,22 @@ def main():
         '--detail', type=int, default=8, help='wells with the consistency, misspecified and backend parts'
     )
     parser.add_argument('--n-cells', type=int, default=20)
-    parser.add_argument('--parts', default='recovery,consistency,misspecified,backends')
+    parser.add_argument('--parts', default='recovery,consistency,misspecified,backends,gauge')
+    parser.add_argument(
+        '--gauge-above',
+        type=float,
+        default=None,
+        metavar='M',
+        help='put the downhole gauge M m of measured depth above the bottom of the tubing (default: at the bottom)',
+    )
     args = parser.parse_args()
     parts = set(args.parts.split(','))
     records = []
     for well in range(args.wells):
-        records.append(run_well(args.seed, well, args.n_cells, parts, args.detail))
+        records.append(run_well(args.seed, well, args.n_cells, parts, args.detail, args.gauge_above))
         with open(args.out, 'w') as f:
-            json.dump({'seed': args.seed, 'n_cells': args.n_cells, 'wells': records}, f, indent=1, default=float)
+            out = {'seed': args.seed, 'n_cells': args.n_cells, 'gauge_above': args.gauge_above, 'wells': records}
+            json.dump(out, f, indent=1, default=float)
     print(summary(records))
 
 

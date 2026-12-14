@@ -6,9 +6,9 @@ Commercial use requires a license from Solution Seeker AS.
 Created 02 October 2026
 Bjarne Grimstad, bjarne.grimstad@solutionseeker.no
 
-The objective of a calibration (specs/calibration.md, CAL-8 to CAL-10): each row's operating point under the
-parameters, the observations predicted from it, and the residuals of the MAP estimate, scaled by the noise, with the
-priors' residuals after them.
+The objective of a calibration (specs/calibration.md, CAL-8 to CAL-10 and CAL-14): each row's operating point under
+the parameters, the observations predicted from it, and the residuals of the MAP estimate, scaled by the noise, with
+the priors' residuals after them.
 """
 
 import os
@@ -55,11 +55,35 @@ def failed_rows(pred) -> np.ndarray:
     return np.isnan(pred).all(axis=1)
 
 
-def predicted(root, bc, fluid) -> np.ndarray:  # spec: CAL-8
+def check_gauge_depths(geometry, md):  # spec: CAL-14
+    """Raise ValueError if a gauge's measured depth (m, NaN for none) lies below the bottom of the modelled tubing."""
+    md = np.atleast_1d(np.asarray(md, dtype=float))
+    below = md[md > geometry.L]
+    if len(below):
+        raise ValueError(
+            f"a PBH gauge at {below[0]:g} m measured depth lies below the bottom of the well's modelled tubing, at "
+            f'{geometry.L:g} m; the model has no pressure there (CAL-14)'
+        )
+
+
+def pressure_at(root, geometry, md) -> float:  # spec: CAL-14
+    """The pressure of a root (bar) at measured depth md (m from the wellhead), interpolated linearly in measured
+    depth between the grid points; at a grid point, its pressure."""
+    p = root.state[:, 0]
+    if len(p) != len(geometry.md):
+        raise ValueError(f'the root has {len(p)} points and the geometry {len(geometry.md)}')
+    if not 0 <= md <= geometry.L:
+        raise ValueError(f'measured depth {md!r} m is outside the tubing, 0 to {geometry.L:g} m')
+    return float(np.interp(md, geometry.md[::-1], p[::-1]))  # Both from the wellhead down: md increasing
+
+
+def predicted(root, bc, fluid, geometry=None, gauge_md=None) -> np.ndarray:  # spec: CAL-8, CAL-14
     """The predicted observations of a root, in the order OBSERVATIONS: PBH, PWH, TWH (bar, K) and the reservoir
-    mass rate WLIQ + WGAS (kg/s), with the definitions of the dataset features."""
+    mass rate WLIQ + WGAS (kg/s), with the definitions of the dataset features; PBH at the gauge's measured depth
+    gauge_md (m) on the well's geometry if one is given (not None or NaN), else p_0."""
     f = root_features(root, bc, fluid.rho_o, fluid.rho_w, fluid.rho_g, 1 - fluid.f_o_in_liquid)
-    return np.array([f['PBH'], f['PWH'], f['TWH'], f['WLIQ'] + f['WGAS']])
+    pbh = f['PBH'] if gauge_md is None or np.isnan(gauge_md) else pressure_at(root, geometry, gauge_md)
+    return np.array([pbh, f['PWH'], f['TWH'], f['WLIQ'] + f['WGAS']])
 
 
 class Objective:
@@ -77,6 +101,8 @@ class Objective:
             check_applies(wp, p.name)  # So that a ValueError of apply in wells is the well refusing the values
         self.conditions = row_conditions(data, bc)
         self.fluids = row_fluids(data, wp.fluid)
+        self.gauge_md = data.gauge_depths()
+        check_gauge_depths(wp.geometry, self.gauge_md)
         self.y = data.observations(self.fluids)
         self.sd = data.noise_sd()
         self.mask = ~np.isnan(self.y)
@@ -114,7 +140,7 @@ class Objective:
             root = SSDFSimulator(wp, backend=self.backend).simulate(bc, x_guess=self._guess.get(k))
         except (SimError, ValueError):
             return k, None, None
-        return k, root, predicted(root, bc, wp.fluid)
+        return k, root, predicted(root, bc, wp.fluid, wp.geometry, self.gauge_md[k])
 
     def predict(self, zs) -> list:
         """

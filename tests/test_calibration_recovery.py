@@ -13,15 +13,18 @@ every instrumentation, it gets closer to the truth than it started, and close to
 Errors are in prior standard deviations, z.
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
-from manywells.calibration import CalibrationError, CalibrationData, Noise, calibrate, synthetic_data
+from manywells.calibration import CalibrationError, CalibrationData, Noise, apply, calibrate, evaluate, synthetic_data
 from manywells.calibration.fit import priors_for
 from manywells.calibration.synthetic import INSTRUMENTATIONS
 from manywells.configurations import DEVELOP
 from manywells.sampling.conditions import nominal_conditions
 from manywells.sampling.wells import sample_well, well_properties
+from manywells.simulator import SSDFSimulator
 
 pytestmark = pytest.mark.slow
 
@@ -33,6 +36,7 @@ IDENTIFIED = 1e-3  # Identification: every parameter within this many prior stan
 CLOSE = 0.5  # Getting close: each of DETERMINED within this many
 DETERMINED = ('K_c', 'w_l_max', 'h')
 SCALED_DOWN = Noise(PBH=3e-4, PWH=3e-4, TWH=1e-3, rate_test=2.5e-5, rate_mpfm=1e-4)  # The defaults / 1000
+GAUGE_ABOVE = 300.0  # A downhole gauge this far above the bottom of the tubing, in measured depth (m; CAL-14)
 
 
 def case(well):
@@ -115,3 +119,40 @@ def test_no_operating_point_at_the_start():
     df.loc[0, 'PDC'] = bc.p_r + 10.0  # The separator above the reservoir: no flow
     with pytest.raises(CalibrationError, match='no operating point'):
         calibrate(wp, CalibrationData(df), bc, ['K_c'])
+
+
+def test_gauge_pressure_is_the_profiles():
+    """CAL-13, CAL-14: a gauge's synthetic PBH is the solved profile's pressure at the gauge's measured depth, a grid
+    point's at its depth and linear in measured depth between two, and evaluate predicts it."""
+    wp, bc, truth = case(WELLS[0])
+    well = apply(wp, truth)
+    md, k = well.geometry.md, 3  # Grid point k, three cells above the bottom
+    for gauge_md in (md[k], 0.5 * (md[k] + md[k + 1])):
+        data = synthetic_data(wp, bc, truth, 3, seed=7, noisy=False, gauge_md=gauge_md)
+        assert len(data) == 3 and data.gauge_md == gauge_md
+        for _, row in data.rows.iterrows():
+            root = SSDFSimulator(well, backend='rust').simulate(replace(bc, u=row.CHK, p_s=row.PDC, w_lg=row.WGL))
+            p = root.state[:, 0]
+            assert row.PBH == pytest.approx(p[k] if gauge_md == md[k] else 0.5 * (p[k] + p[k + 1]), rel=1e-12)
+            assert row.PBH < p[0]
+        table = evaluate(well, data, bc)
+        assert table.PBH_pred.to_numpy() == pytest.approx(table.PBH_obs.to_numpy(), rel=1e-12)
+
+
+@pytest.mark.parametrize('well', WELLS)
+def test_recovery_with_the_gauge_above_the_bottom(well):
+    """CAL-14: with the downhole gauge GAUGE_ABOVE m above the bottom of the tubing, where it reads 20 to 24 bar below
+    p_0 in these vertical wells, the fit still identifies every parameter from noise-free rows, and gets close from
+    noisy rows with full instrumentation, as test_identification and test_getting_close require."""
+    wp, bc, truth = case(well)
+    gauge_md = wp.geometry.L - GAUGE_ABOVE
+    exact = synthetic_data(wp, bc, truth, N_ROWS, seed=well, noisy=False, noise=SCALED_DOWN, gauge_md=gauge_md)
+    result = calibrate(wp, exact, bc, FREE)
+    assert result.success and np.abs(z_error(result)).max() < IDENTIFIED
+
+    result = calibrate(wp, synthetic_data(wp, bc, truth, N_ROWS, seed=well, gauge_md=gauge_md), bc, FREE)
+    assert result.success
+    err = z_error(result)
+    assert np.linalg.norm(err) < np.linalg.norm(Z_TRUE)
+    assert all(abs(err[FREE.index(name)]) < CLOSE for name in DETERMINED)
+    assert all(rms < 2.0 for rms in result.rms().values())

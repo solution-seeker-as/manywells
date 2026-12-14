@@ -154,13 +154,13 @@ op2 = sim.simulate(bc2, x_guess=op.x)  # a warm start makes the search faster, n
 *Added with `specs/calibration.md` (`plans/calibration-plan.md`, Step C1), 2026-10-02; signed off by Bjarne the same day.*
 
 ```python
-data = CalibrationData(df, noise=Noise())  # one well's rows: inputs, observations (NaN where missing)
+data = CalibrationData(df, noise=Noise(), gauge_md=None)  # one well's rows: inputs, observations (NaN where missing)
 result = calibrate(wp, data, bc, free=['K_c', 'w_l_max', 'roughness', 'h'], priors=None, backend='rust')
 result.values, result.z, result.well, result.residuals  # MAP estimate, shifts in prior sds, calibrated well, table
 table = evaluate(result.well, other_data, bc)  # the same table on rows it was not calibrated on
 ```
 
-- **On top of the simulator.** `calibration/` calls only `SSDFSimulator(wp, backend=...).simulate(bc)` and the datasets' feature definitions (`datasets.rows.root_features`), so it works with both backends and holds no model equation. A free parameter is a plain field of a component (CAL-5), applied with `dataclasses.replace`, so every component the core has takes it.
+- **On top of the simulator.** `calibration/` calls only `SSDFSimulator(wp, backend=...).simulate(bc)` and the datasets' feature definitions (`datasets.rows.root_features`), and reads a root's pressure profile on the well's grid for a gauge above the bottom (CAL-14), so it works with both backends and holds no model equation. A free parameter is a plain field of a component (CAL-5), applied with `dataclasses.replace`, so every component the core has takes it.
 - **One well per row.** Each row has its own fluid (`gor`, `wlr`), so it is solved on its own `WellProperties`: on the core, a new `_core.Well` costs nothing and the rows run in threads, since the core releases the GIL; on the CasADi backend, each row and parameter value builds a system, which is fine for cross-checks on small cases and too slow for routine use. Making the parameters symbols of the CasADi system (`plans/backlog.md` §4.5) would change that, and needs a measured gain (principle 7).
 - **Errors.** `CalibrationError` (a `SimError`) when a row has no operating point at the prior medians, or the fit ends at parameters where one has none (CAL-9); `ValueError` for malformed data or parameters.
 
