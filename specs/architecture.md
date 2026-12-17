@@ -210,7 +210,7 @@ The port on `rust_implementation` maps onto it: `simulator.rs` splits into `disc
 5. **Phase rates along the well.** The port holds $w_g$ and $w_l$ fixed for the whole well. With dissolved gas they depend on $(p, T)$, so each point evaluates `phase_rates` at $(p_i, T_i)$; with dead oil it returns the port's constants. Each point's phase rates take the lift gas from the injection point up (INF-9); the core takes the injection point as its index $k$, which `solvers/rust.py` computes from `injection_md`.
 6. **Outputs.** Every root as a full state in state-vector order (bar, K), with its slope, CHOKED flag, the flow regime at each point and the reservoir phase rates. The Python layer builds the `RootSet` and selects the operating point, so no model equation is needed in Python.
 7. **Batches.** `root_sets(well, operating_points)` solves many operating points of one well in parallel, with the GIL released. A case's result does not depend on the thread count, which keeps runs deterministic (constitution, Determinism). This is the library-level batch API of `plans/backlog.md` §4.3.
-8. **Packaging.** A maturin mixed project: `pyproject.toml` builds `manywells._core` from `rust/`, and the Python package stays in `src/manywells/`, so installing from source needs a Rust toolchain. pyo3 is an optional dependency behind the crate's `python` feature, so `cargo test --no-default-features` builds the core without Python. The verifier stays a pure-Python workspace member. Prebuilt wheels are release work.
+8. **Packaging.** A maturin mixed project: `pyproject.toml` builds `manywells._core` from `rust/`, and the Python package stays in `src/manywells/`, so installing from source needs a Rust toolchain. pyo3 is an optional dependency behind the crate's `python` feature, so `cargo test --no-default-features` builds the core without Python. The verifier stays a pure-Python workspace member. There are no prebuilt wheels: ManyWells installs from the repository (`specs/goals.md`, Distribution).
 9. **Methods and constants** (scan density, tolerances, the $\alpha$ and $T$ solves, root acceptance) are decided in the Rust feature spec under principle 7, starting from `plans/solver_improvements.md`: `specs/features/014-rust-solver.md` gives the `v1.0.0` configuration's, with their measured gains, which Bjarne signed off on 2026-10-01, and `specs/features/015-rust-develop-model.md` those Step 9 added for the rest of the model.
 
 The two backends must agree on the operating point for the same cases, and the verifier checks each in the `v1.0.0` configuration. With `develop`'s options on, the tests compare them on the comparison set (`tests/backend_cases.py`): the core finds every CasADi root with its label, except where a root lies on another branch of a point's rows.
@@ -248,7 +248,7 @@ Every planned v2 feature, from `specs/goals.md` and the plan's "After this plan"
 | Calibration | `calibration/` |
 | Closed loop | out of v2 |
 
-Prebuilt wheels are packaging (`pyproject.toml` and a release workflow), not a module.
+Packaging (`pyproject.toml`) is not a module.
 
 ## Backlog items this file settles
 
