@@ -1,15 +1,17 @@
 name: pages
 
 # Publishes the ManyWells explorer (explorer/) to GitHub Pages, at https://solution-seeker-as.github.io/manywells/.
-# It publishes from main, the released code, which the explorer's map of the code describes. Pages is switched on
-# once, in the repository's Settings → Pages, with "GitHub Actions" as the source.
+# Until v2.1.0 it publishes from develop; from v2.1.0, from main, the released code, which the explorer's map of the
+# code describes (Bjarne, 2026-12-21). The v2.1.0 release changes the branch below to main, and the github-pages
+# environment's deployment branches (Settings → Environments) from develop to main. Pages is switched on once, in the
+# repository's Settings → Pages, with "GitHub Actions" as the source.
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - "explorer/**"
       - ".github/workflows/pages.yml"
-  # Actions → pages → Run workflow, from main: the github-pages environment accepts only main
+  # Actions → pages → Run workflow: GitHub offers it once this file is on the default branch, main
   workflow_dispatch:
 
 permissions:

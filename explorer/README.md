@@ -23,7 +23,8 @@ The chapters:
 ## Opening it
 
 The explorer is published at <https://solution-seeker-as.github.io/manywells/> by `.github/workflows/pages.yml`,
-from `main`: a change to `explorer/` goes live when it reaches `main`.
+from `develop` until v2.1.0 and from `main` from v2.1.0 on: a change to `explorer/` goes live when it reaches that
+branch.
 
 To open a copy of your own, open `index.html` in a browser. three.js and KaTeX load from the jsDelivr CDN, so the page needs an internet
 connection. If the browser refuses to load the page's scripts from a local file, serve the folder instead, from the
