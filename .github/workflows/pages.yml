@@ -1,0 +1,39 @@
+name: pages
+
+# Publishes the ManyWells explorer (explorer/) to GitHub Pages, at https://solution-seeker-as.github.io/manywells/.
+# It publishes from main, the released code, which the explorer's map of the code describes. Pages is switched on
+# once, in the repository's Settings → Pages, with "GitHub Actions" as the source.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "explorer/**"
+      - ".github/workflows/pages.yml"
+  # Actions → pages → Run workflow, from main: the github-pages environment accepts only main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, and one in progress finishes
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/configure-pages@v6
+      # The page needs no build: the folder is published as it is, data.js included
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: explorer
+      - id: deployment
+        uses: actions/deploy-pages@v5

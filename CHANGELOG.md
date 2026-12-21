@@ -4,6 +4,10 @@
 
 The calibration's check against real-well data (`specs/goals.md`, Release). Until it, `manywells.calibration` is provisional: a break of its API raises MINOR and is listed here with an old→new snippet (`AGENTS.md`, Releases).
 
+### Documentation
+
+- The ManyWells explorer (`explorer/`), an interactive 3D tour of the well in the README's figure: what ManyWells computes and where in the code it does so, for newcomers to multiphase flow. GitHub Pages publishes it from `main`, at <https://solution-seeker-as.github.io/manywells/> (`.github/workflows/pages.yml`).
+
 ## v2.0.0 (2026-12-14)
 
 v2.0.0 has `develop`'s model, the Rust core and the v2 datasets, `manywells-sol-2` and `manywells-nsol-2` (`specs/goals.md`, Release). It breaks v1.0.0's API; every break is listed here with an old→new snippet (`specs/goals.md`). The `v1.0.0` configuration (`manywells.configurations`) reproduces v1.0.0's physics, not its API.

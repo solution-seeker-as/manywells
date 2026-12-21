@@ -23,6 +23,10 @@ It is drawn from the simulator's own results by [`scripts/figures/main_figure.py
   <img src="docs/manywells.svg" width="100%" alt="Six panels. a: a deviated well from the reservoir to the choke, with the parts of the model (inflow, tubing flow, fluid, trajectory, lift gas, energy balance and choke) and the pressure, temperature and gas volume fraction along it. b: a map of the five flow regimes with the well's path from the bottomhole to the wellhead. c: the well's inflow curve and its tubing and choke curve, which cross at an unstable and a stable solution. d: a well's liquid rate against its lift-gas rate at three reservoir pressures. e: the trajectories of 80 sampled wells by fluid class. f: a well's oil rate against its choke position, measured, with a first guess and calibrated.">
 </picture>
 
+The [ManyWells explorer](https://solution-seeker-as.github.io/manywells/) is an interactive 3D tour of the well in
+this figure. Its thirteen short chapters explain what ManyWells computes and where in the code it does so, for
+newcomers to multiphase flow. It is made for a desktop browser; its source is in [`explorer/`](explorer/).
+
 ## Versions
 
 [ManyWells v1.0.0](https://github.com/solution-seeker-as/manywells/releases/tag/v1.0.0) is the version described in
@@ -123,6 +127,8 @@ including the samples that lie on an unstable solution.
 
 ## Documentation
 
+- [The ManyWells explorer](https://solution-seeker-as.github.io/manywells/): an interactive 3D tour of what ManyWells
+  computes and where in the code, for newcomers ([`explorer/`](explorer/))
 - [`docs/simulate.md`](docs/simulate.md): setting up and solving a well, and generating datasets
 - [`docs/calibration.md`](docs/calibration.md): calibrating a well to its production data
 - [`docs/pvt_tables.md`](docs/pvt_tables.md): a fluid's PVT from a table, such as one from an equation of state
@@ -143,6 +149,7 @@ The project is structured as follows
 ```
 Project folder
 |-- docs                    # Documentation
+|-- explorer                # The ManyWells explorer, an interactive 3D tour (GitHub Pages)
 |-- src/manywells           # Implementation of simulator
 |   |-- pvt                 # Fluid properties
 |   |-- solvers             # Root search, with the CasADi and Rust backends
