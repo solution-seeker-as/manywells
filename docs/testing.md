@@ -100,6 +100,8 @@ runs `uv run pytest` on Python 3.11 to 3.14. The `verify` job runs the Rust core
 verifier on v1.0.0's own solutions and on `develop`'s candidates with each backend (`AGENTS.md`, The verifier).
 
 `.github/workflows/pages.yml` publishes the explorer (`explorer/`) to GitHub Pages, at
-<https://solution-seeker-as.github.io/manywells/>, on every push to `main` that changes it; Actions → pages → Run
-workflow publishes it from `main` by hand. It publishes the folder as it is and builds nothing: after a change to the
-model, regenerate `explorer/data.js` (`explorer/README.md`).
+<https://solution-seeker-as.github.io/manywells/>, on every push to `develop` that changes it. From v2.1.0 it publishes
+from `main` instead: the release changes the workflow's branch, and the `github-pages` environment's deployment branch
+(Settings → Environments), from `develop` to `main` (Bjarne, 2026-12-21). Actions → pages → Run workflow publishes it
+by hand once the workflow is on `main`, the default branch. It publishes the folder as it is and builds nothing: after
+a change to the model, regenerate `explorer/data.js` (`explorer/README.md`).
