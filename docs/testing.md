@@ -98,3 +98,8 @@ The repository was reformatted in one commit, which `.git-blame-ignore-revs` lis
 runs `ruff check` and `ruff format --check`. The `test` job
 runs `uv run pytest` on Python 3.11 to 3.14. The `verify` job runs the Rust core's cargo tests and then the
 verifier on v1.0.0's own solutions and on `develop`'s candidates with each backend (`AGENTS.md`, The verifier).
+
+`.github/workflows/pages.yml` publishes the explorer (`explorer/`) to GitHub Pages, at
+<https://solution-seeker-as.github.io/manywells/>, on every push to `main` that changes it; Actions → pages → Run
+workflow publishes it from `main` by hand. It publishes the folder as it is and builds nothing: after a change to the
+model, regenerate `explorer/data.js` (`explorer/README.md`).
