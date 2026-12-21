@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ManyWells explorer</title>
+  <!--
+    Copyright (C) 2024 Solution Seeker AS
+    Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+    Commercial use requires a license from Solution Seeker AS.
+
+    Open this file in a browser (double-click works); three.js and KaTeX load from a CDN.
+    The data comes from explorer/data.js, written by explorer/generate_data.py.
+  -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="labels"></div>
+  <div id="model-badge" title="Every number in this tour was computed by explorer/generate_data.py with this version of ManyWells"></div>
+
+  <header id="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <span><b>ManyWells</b> <span class="muted">explorer</span></span>
+    </div>
+    <nav id="progress" aria-label="Chapters"></nav>
+    <div class="top-actions">
+      <button id="btn-lesson" class="ghost toggle on" aria-pressed="true" title="Show or hide the lesson (L)">Lesson</button>
+      <button id="btn-side" class="ghost toggle on" aria-pressed="true" title="Show or hide the controls and charts (C)">Controls</button>
+      <button id="btn-glossary" class="ghost">Glossary</button>
+      <button id="btn-help" class="ghost">Help</button>
+    </div>
+  </header>
+
+  <aside id="lesson" aria-live="polite">
+    <div id="lesson-scroll">
+      <div class="chapter-kicker" id="chapter-kicker"></div>
+      <h1 id="chapter-title"></h1>
+      <div id="chapter-body"></div>
+    </div>
+    <div id="lesson-nav">
+      <button id="btn-prev" class="ghost">&larr; Back</button>
+      <span id="chapter-count" class="muted"></span>
+      <button id="btn-next" class="primary">Next &rarr;</button>
+    </div>
+  </aside>
+
+  <section id="side">
+    <div class="panel" id="controls">
+      <div class="panel-title">Operating point <span class="muted small">every setting is a real ManyWells solution</span></div>
+      <div class="slider-row" data-param="p_r">
+        <label for="s-p_r">Reservoir pressure <i>p</i><sub>r</sub></label>
+        <input autocomplete="off" type="range" id="s-p_r" min="0" max="2" step="1">
+        <output id="o-p_r"></output>
+      </div>
+      <div class="slider-row" data-param="u">
+        <label for="s-u">Choke opening <i>u</i></label>
+        <input autocomplete="off" type="range" id="s-u" min="0" max="9" step="1">
+        <output id="o-u"></output>
+      </div>
+      <div class="slider-row" data-param="w_lg">
+        <label for="s-w_lg">Lift-gas rate <i>w</i><sub>lg</sub></label>
+        <input autocomplete="off" type="range" id="s-w_lg" min="0" max="6" step="1">
+        <output id="o-w_lg"></output>
+      </div>
+      <div class="row">
+        <label for="sel-color">Colour the tubing by</label>
+        <select autocomplete="off" id="sel-color"></select>
+      </div>
+      <div id="colorbar"></div>
+      <div class="toggles">
+        <label><input autocomplete="off" type="checkbox" id="t-flow" checked> Flow</label>
+        <label><input autocomplete="off" type="checkbox" id="t-labels" checked> Labels</label>
+        <label><input autocomplete="off" type="checkbox" id="t-earth" checked> Rock</label>
+        <label><input autocomplete="off" type="checkbox" id="t-grid"> Grid points</label>
+      </div>
+      <div class="row small">
+        <label for="s-speed">Time-lapse</label>
+        <input autocomplete="off" type="range" id="s-speed" min="0" max="4" step="1" value="2">
+        <output id="o-speed"></output>
+      </div>
+      <div id="root-picker" class="row small hidden"></div>
+    </div>
+
+    <div class="panel" id="chart-panel">
+      <div class="tabs" id="chart-tabs" role="tablist"></div>
+      <div id="chart-wrap"><canvas id="chart"></canvas></div>
+      <div id="chart-caption" class="small muted"></div>
+    </div>
+  </section>
+
+  <div id="status" class="panel"></div>
+
+  <div id="inspector" class="panel hidden" aria-live="polite">
+    <div class="inspector-head">
+      <div>
+        <div class="panel-title" id="insp-title">Grid point</div>
+        <div class="small muted" id="insp-sub"></div>
+      </div>
+      <button id="insp-close" class="ghost icon" aria-label="Close">&times;</button>
+    </div>
+    <div class="inspector-body">
+      <div id="micro-wrap">
+        <div id="micro"></div>
+        <div class="micro-note small muted" id="micro-note"></div>
+      </div>
+      <div id="insp-data"></div>
+    </div>
+  </div>
+
+  <div id="tooltip" class="hidden"></div>
+
+  <div id="modal" class="hidden" role="dialog" aria-modal="true">
+    <div class="modal-card panel">
+      <div class="inspector-head">
+        <div class="panel-title" id="modal-title"></div>
+        <button id="modal-close" class="ghost icon" aria-label="Close">&times;</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loading-text">Loading three.js …</div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/content.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/microscope.js"></script>
+  <script src="js/app.js"></script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    window.MWT.start({ THREE, OrbitControls, CSS2DRenderer, CSS2DObject });
+  </script>
+  <script>
+    // three.js comes from a CDN: say so if it has not arrived
+    setTimeout(function () {
+      if (!window.MWT || !window.MWT.started) {
+        document.getElementById('loading-text').innerHTML =
+          'Could not load three.js from cdn.jsdelivr.net.<br>The explorer needs an internet connection the first time it opens.';
+        document.querySelector('#loading .spinner').style.display = 'none';
+      }
+    }, 15000);
+  </script>
+</body>
+</html>
